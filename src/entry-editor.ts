@@ -99,9 +99,10 @@ export function openEntryEditor(id: string, context: EditorContext): void {
   });
   // After `openModal`, which dismisses whatever was there and so clears this.
   editor = built.fields;
-  // Straight into the note: writing it is the reason the editor is open. Not on
-  // a touch screen, where it brings a keyboard up over the rest of the entry.
-  if (!coarsePointer()) focusWhenActive(built.fields.note.node);
+  // Straight into the note: writing it is the reason the editor is open. An
+  // entry reopened on a touch screen may only be there to be looked at, and the
+  // keyboard would come up over its pictures.
+  if (draft || !coarsePointer()) focusWhenActive(built.fields.note.node);
 }
 
 /**
