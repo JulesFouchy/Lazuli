@@ -118,6 +118,12 @@ export function markdownInput(
   /** True while an IME is composing, when the DOM must be left alone. */
   let composing = false;
 
+  /** Show the placeholder if `text`, what the field now holds, is empty. */
+  const showPlaceholder = (text: string): void => {
+    node.classList.toggle("md-input--empty", text.length === 0);
+  };
+  showPlaceholder(source);
+
   const isFocused = (): boolean => document.activeElement === node;
 
   /**
@@ -177,7 +183,7 @@ export function markdownInput(
   const restore = (to: Snapshot, onto: Snapshot[]): void => {
     onto.push({ source, caret: isFocused() ? caretOffset(node) : source.length });
     source = to.source;
-    node.classList.toggle("md-input--empty", source.length === 0);
+    showPlaceholder(source);
     paint(to.caret);
     // The same notification a keystroke sends, so whatever saves this field
     // saves an undo too.
@@ -197,7 +203,7 @@ export function markdownInput(
       // Whatever is typed next is an edit of its own.
       lastPushAt = 0;
       source = next.source;
-      node.classList.toggle("md-input--empty", source.length === 0);
+      showPlaceholder(source);
       paint(next.end);
       options.onInput?.(source);
     }
@@ -218,12 +224,17 @@ export function markdownInput(
     // with only inline markup in it, so the two agree about the text and only
     // `textContent` agrees about the newlines.
     source = node.textContent ?? "";
-    node.classList.toggle("md-input--empty", source.length === 0);
+    showPlaceholder(source);
     options.onInput?.(source);
   };
 
   node.addEventListener("input", () => {
-    if (composing) return;
+    if (composing) {
+      // An Android keyboard composes every word, so waiting for the end of it
+      // would leave the placeholder under the first word of the note.
+      showPlaceholder(node.textContent ?? "");
+      return;
+    }
     const was = { source, caret: caretOffset(node) };
     const becomes = node.textContent ?? "";
     pushUndo(was, becomes);
@@ -305,7 +316,7 @@ export function markdownInput(
     setValue: (next) => {
       if (next === source) return;
       source = next;
-      node.classList.toggle("md-input--empty", source.length === 0);
+      showPlaceholder(source);
       paint();
     },
     showInstead: (content) => {

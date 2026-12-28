@@ -4,6 +4,10 @@ What changed in each release, for the person using Lazuli rather than the person
 
 Each version's section becomes the release notes verbatim, so write it before cutting the release — `scripts/release.mjs` refuses a version that has no section here, or one whose heading still says "unreleased". Headings are `## <version> — <date>`.
 
+## 0.5.1 — unreleased
+
+- **The note's placeholder goes away as soon as you type on a phone.** "What happened today?" could stay on screen behind the first word, until the keyboard had finished with it. It also shows in an empty note from the start now, where it was missing until you had typed something and erased it.
+
 ## 0.5.0 — 2026-12-28
 
 - **What you delete stays in the project, and Undo works on a Mac.** Deleting an entry, an image or a whole project used to hand it to the system Recycle Bin, which macOS will not let anything read back — so on a Mac the app could only tell you to go and find it in the Trash yourself. Deletions now move into a `.lazuli-trash/` folder instead: inside the project for an entry or an image, and beside your projects for a whole one. Undo works the same way on all three platforms, what you deleted is sitting in the folder where you can see it, and after thirty days it is passed on to the Recycle Bin — Lazuli still throws nothing away itself.
