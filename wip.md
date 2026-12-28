@@ -2,11 +2,9 @@
 
 - ctrl + scroll to zoom in/out when in project page to better see the whole timeline (and a popup you can click to reset zoom to normal) Maybe it just scales down the image, and when too small we switch to the mode where there is the small square image to the left, and the sentence to the right, which is a nice view mode in and of itself
 
-- we should see the current date at the top. It should look like a normal entry, with just the date in it, and the "New entry" button to the right of the date, inside the entry card
-
 - we should also be able to use video instead of an image for an entry, and would call if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
 
-- callendar view, with the image as the background of the calendar square
+- calendar view, with the image as the background of the calendar square
 
 - pouvoir recadrer une photo / choisir le mode de fit genre stretch, fit avec en background la photo blurée 
 
@@ -18,8 +16,6 @@
 
 - release version 1.0
 - setup store to sell for 1€
-
-- error popups like "Not connected to a google account" should auto-disappear when the error gets resolved eg i connect my google account (do such errors still exist still?)
 
 - move all my projects off of the repo, and sync them with drive
 
