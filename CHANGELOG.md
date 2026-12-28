@@ -32,7 +32,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - Adding a picture, undoing something or restoring a deleted item no longer brings up a message to say so: the result is there to see.
 - **A new line in a list starts with its own dash**, or the next number. On an item you have left empty, it ends the list instead.
 - **Swiping between pictures on a phone slides them side by side**, the next one following your finger, instead of jumping to it when you let go.
-- On Android, a swipe in either direction goes back, as the system's own gesture does. A second swipe to the left used to reopen what the first had closed.
+- **Going back no longer gets stuck.** Closing Settings and going back again could reopen it, over and over, after Lazuli had been closed with an empty new entry on screen.
 - An empty note and an empty projects list no longer have words in them, and the button giving Lazuli access to its folder is centred on Android.
 
 ## 0.5.0 — 2026-12-28

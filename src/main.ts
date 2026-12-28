@@ -72,7 +72,6 @@ import {
 import { closeModal, isModalOpen, onModalDismissed, openModal } from "./modal";
 import { isDeleting, markDeleting, projectKey, unmarkDeleting } from "./pending";
 import {
-  BACK_FROM_EITHER_EDGE,
   HAS_MOUSE_HISTORY,
   HAS_OS_FILE_DROP,
   HAS_WINDOW_CHROME,
@@ -1240,6 +1239,42 @@ function stepTo(index: number): void {
   });
 }
 
+/** Whether `outer` is what `inner` is laid over, and so what leaving it shows. */
+function isBeneath(outer: Place, inner: Place): boolean {
+  if (!inner.modal) return outer.project === null && !outer.modal;
+  if (outer.project !== inner.project) return false;
+  const fromSettings =
+    inner.modal.kind === "cover" || inner.modal.kind === "trash";
+  return !outer.modal || (fromSettings && outer.modal.kind === "settings");
+}
+
+/**
+ * Leave `place`, which is what is on screen, for what is beneath it.
+ *
+ * Looked for rather than taken to be the one before: a place can open nothing,
+ * its entry having been deleted or never written, and what is opened next then
+ * lands on top of it. Going there would show a dialog again that has already
+ * been closed. The places passed over are dropped, so that Forward comes
+ * straight back. False on the launch screen, which has nothing beneath it.
+ */
+function stepOutOf(place: Place): boolean {
+  if (!place.project && !place.modal) return false;
+  let beneath = cursor - 1;
+  while (beneath >= 0 && !isBeneath(history[beneath], place)) beneath -= 1;
+  if (beneath >= 0) {
+    history.splice(beneath + 1, cursor - beneath - 1);
+    cursor = beneath + 1;
+  } else {
+    const outer = place.modal
+      ? { project: place.project, modal: null }
+      : launch();
+    history.splice(cursor, 0, outer);
+    cursor += 1;
+  }
+  stepTo(cursor - 1);
+  return true;
+}
+
 /**
  * Out one layer, and the whole of what Back and Escape both do.
  *
@@ -1247,23 +1282,24 @@ function stepTo(index: number): void {
  * inwards to whatever is on top, and this only ever comes back up it. Going
  * back down is Forward's job.
  */
-function goUp(): void {
+function goUp(): boolean {
   // The menu is the topmost layer, and is not itself a place.
   if (isContextMenuOpen()) {
     closeContextMenu();
-    return;
+    return true;
   }
   if (isModalOpen()) {
     closeModal();
-    return;
+    return true;
   }
   // A field that owns its keystrokes is a layer too: this gets out of the
   // project name before it gets out of the project.
   if (isEditing()) {
     (document.activeElement as HTMLElement | null)?.blur();
-    return;
+    return true;
   }
-  if (cursor > 0) stepTo(cursor - 1);
+  // No dialog is up, whatever the place says.
+  return stepOutOf({ project: here().project, modal: null });
 }
 
 /** Back down into whatever was last left: the dialog, or the project. */
@@ -1438,18 +1474,7 @@ onModalDismissed(() => {
   // look like a move to the place already on screen, and `apply` would return
   // without doing the work of leaving — including putting the page back on the
   // entry the viewer ended on.
-  const underneath = history[cursor - 1];
-  if (
-    underneath &&
-    underneath.project === here().project &&
-    // A dialog opened from Settings closes back onto it.
-    (underneath.modal === null || underneath.modal.kind === "settings")
-  ) {
-    stepTo(cursor - 1);
-  } else {
-    // Arrived here some other way; the place underneath is not on the stack.
-    void goTo({ project: here().project, modal: null });
-  }
+  stepOutOf(here());
 });
 
 /**
@@ -1709,7 +1734,7 @@ window.addEventListener("wheel", (event) => {
 });
 
 // The same gesture made with a finger on the screen.
-onSwipe({ left: BACK_FROM_EITHER_EDGE ? goUp : goForward, right: goUp });
+onSwipe({ left: goForward, right: goUp });
 
 /**
  * Fullscreen, asked for and read back from the window rather than tracked here.
@@ -1791,9 +1816,7 @@ if (HAS_WINDOW_CHROME) startTitlebar();
   // the keyboard, and the field is still focused with nothing to show for it.
   const editing = isEditing();
   (document.activeElement as HTMLElement | null)?.blur();
-  if (cursor === 0) return editing;
-  goUp();
-  return true;
+  return goUp() || editing;
 };
 
 // Pick up where the last session left off. The first paint is only drawn here
