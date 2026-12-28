@@ -86,8 +86,8 @@ pub struct EntryFrontmatter {
     /// deliberately *not* backfilled into older entries: rewriting every
     /// `entry.md` in a journal would touch hundreds of files and show up as a
     /// diff across the whole thing in a project kept in a repository. An entry
-    /// without one reads as the project's owner, the way an entry without a
-    /// `date` reads through the 5am rule.
+    /// without one is shown with no name, even once a project has several
+    /// authors.
     #[serde(default)]
     pub author: Option<String>,
     /// Fields this build does not know, carried through a rewrite untouched.
