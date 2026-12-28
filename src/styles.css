@@ -807,12 +807,6 @@ body.dragging * {
   background: rgb(0 0 0 / 0.5);
 }
 
-/* What keeps the lines readable over a bright photograph, where a ground this
-   light is not enough. */
-.banner--cover .banner__tools svg {
-  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7));
-}
-
 .banner__hint {
   position: absolute;
   top: 16px;
