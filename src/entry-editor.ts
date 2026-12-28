@@ -238,9 +238,13 @@ function editorBody(
       // An entry is a sentence, so Enter means "done" and Shift+Enter is the
       // escape hatch for the rare multi-line one — including the one that is a
       // list. Write before closing: the debounce would otherwise still be
-      // holding the last few keystrokes.
+      // holding the last few keystrokes. A note that could not be written keeps
+      // the form open, which is the only place it exists; Escape still closes.
       event.preventDefault();
-      void saveNote().then(() => closeModal());
+      const upTo = edits;
+      void saveNote().then(() => {
+        if (savedEdits >= upTo) closeModal();
+      });
     },
   });
   note.setValue(entry.text);
