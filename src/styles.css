@@ -1969,7 +1969,7 @@ body.dragging * {
    way to discover something. The rest are feedback: on a touch device they
    either never fire or stick after a tap, which is cosmetic either way. */
 @media (hover: none) {
-  /* "Click to change the cover" is the only thing that says an empty banner is
+  /* "Click to add a cover picture" is the only thing that says an empty banner is
      a button at all. */
   .banner__hint {
     opacity: 1;

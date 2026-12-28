@@ -438,7 +438,9 @@ function banner(project: Project): HTMLElement {
     "header",
     {
       class: `banner${cover ? " banner--cover" : ""}`,
-      title: t("Click to change the cover"),
+      title: cover
+        ? t("Click to change the cover")
+        : t("Click to add a cover picture"),
       onclick: () => openHere({ kind: "cover" }),
     },
     cover
@@ -454,7 +456,10 @@ function banner(project: Project): HTMLElement {
     // Only on an empty banner, where there is nothing to say it can hold a
     // picture: the name is the one piece of text that goes over a photograph.
     !cover &&
-      el("div", { class: "banner__hint", text: t("Click to change the cover") }),
+      el("div", {
+        class: "banner__hint",
+        text: t("Click to add a cover picture"),
+      }),
     // Nothing here for leaving the project, which Escape and the mouse's Back
     // button do, nor for Reveal in Explorer, which is on the project's own
     // right-click menu on the launch screen.

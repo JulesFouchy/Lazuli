@@ -95,6 +95,7 @@ const FRENCH = {
 
   // The project
   "Click to change the cover": "Cliquer pour changer la couverture",
+  "Click to add a cover picture": "Cliquer pour ajouter une couverture",
   "The project's name. Markdown works here":
     "Le nom du projet. Le Markdown fonctionne ici",
   "New entry": "Nouvelle entrée",
