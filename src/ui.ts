@@ -1,6 +1,8 @@
 // Small DOM helpers and the toast queue.
 
 import { t } from "./i18n";
+import { coarsePointer } from "./platform";
+
 type Attrs = Record<string, string | number | boolean | EventListener | null>;
 type Child = Node | string | null | undefined | false;
 
@@ -39,6 +41,9 @@ export function clear(node: HTMLElement): HTMLElement {
 }
 
 const TOAST_MS = 6000;
+
+/** For a toast offering an Undo under a finger, which has no Ctrl+Z to fall back on. */
+const TOUCH_ACTION_MS = 15_000;
 
 export interface ToastOptions {
   /** A single inline action, typically "Undo". */
@@ -97,7 +102,8 @@ export function toast(message: string, options: ToastOptions = {}): () => void {
 
   host.append(node);
   if (!stays) {
-    timer = setTimeout(dismiss, options.duration ?? TOAST_MS);
+    const usual = options.action && coarsePointer() ? TOUCH_ACTION_MS : TOAST_MS;
+    timer = setTimeout(dismiss, options.duration ?? usual);
     // Keep it up while the pointer is on it, so a slow reader can still undo.
     node.addEventListener("mouseenter", () => clearTimeout(timer));
     node.addEventListener("mouseleave", () => {

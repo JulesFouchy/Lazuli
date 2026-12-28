@@ -8,6 +8,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 
 - **Rename a project or change its cover from the projects list**, by right-clicking it, or with a long press on a phone. Both are also at the top of Settings while a project is open.
 - Delete is always red in the menu on a phone, where there is no hover to show it.
+- The Undo message stays on screen for fifteen seconds on a phone, rather than six.
 - **The Trash button is gone.** Undo and Ctrl+Z take back what you just deleted, as before. What you delete still stays for thirty days in the `.lazuli-trash/` folder inside the project, where you can take it back by hand.
 - **The note's placeholder goes away as soon as you type on a phone.** "What happened today?" could stay on screen behind the first word, until the keyboard had finished with it. It also shows in an empty note from the start now, where it was missing until you had typed something and erased it.
 - **One failure no longer stops every project from opening.** On a phone, an operation cut short while Lazuli was in the background could leave every project answering "Could not open that folder: … opening lock was poisoned" until the app was restarted.
