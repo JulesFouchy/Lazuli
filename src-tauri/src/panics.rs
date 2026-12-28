@@ -82,11 +82,7 @@ mod tests {
     #[test]
     fn a_caught_panic_says_what_and_where() {
         record();
-        let result: Result<()> = caught(|| {
-            let failed: std::result::Result<(), &str> = Err("gone");
-            failed.unwrap();
-            Ok(())
-        });
+        let result: Result<()> = caught(|| panic!("gone"));
         let said = format!("{:#}", result.expect_err("should have panicked"));
         assert!(said.contains("gone"), "{said}");
         assert!(said.contains("panics.rs:"), "{said}");
