@@ -55,15 +55,7 @@ export function renderTimeline(
   const entries = visibleEntries(project);
   container.append(todayCard(project, handlers, today));
 
-  if (entries.length === 0) {
-    container.append(
-      el("p", {
-        class: "empty",
-        text: t("No entries yet. Add the first one to start the timeline."),
-      }),
-    );
-    return container;
-  }
+  if (entries.length === 0) return container;
 
   // Days and gaps are worked out oldest first, then flipped for display.
   const days: Entry[][] = [];
@@ -85,12 +77,15 @@ export function renderTimeline(
     pieces.push(daySection(project, day, handlers));
   });
 
-  // How long since the latest entry, a zero included. An entry dated ahead of
-  // today leaves no such gap to label, so the card stands apart instead.
+  // How long since the latest entry. One written today sits against the card,
+  // as entries sharing a day do. One dated ahead of today leaves no gap to
+  // label either, but is another day's, so the card stands apart.
   const latest = entries[entries.length - 1].journal_date;
   const since = today ? daysBetween(latest, today) : -1;
   container.append(
-    since >= 0 ? gapConnector(since) : el("div", { class: "today__apart" }),
+    since > 0
+      ? gapConnector(since)
+      : el("div", { class: since === 0 ? "today__same-day" : "today__apart" }),
     ...pieces.reverse(),
   );
   return container;

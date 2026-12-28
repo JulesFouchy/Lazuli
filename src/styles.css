@@ -889,6 +889,11 @@ body.dragging * {
   height: 28px;
 }
 
+/* The same gap as between the entries of a `.day`. */
+.today__same-day {
+  height: 10px;
+}
+
 /* The clickable date. Monospaced so toggling formats does not reflow the row
    under the cursor mid-click. */
 .date-toggle {
@@ -1853,6 +1858,7 @@ body.dragging * {
 
 .menu-sheet .menu__item {
   padding: 14px 16px;
+  text-align: center;
 }
 
 .menu-sheet .menu__hint {
@@ -2113,6 +2119,18 @@ body.dragging * {
   .overlay:has(.modal--viewer) .modal {
     max-height: none;
     border-radius: 0;
+  }
+
+  /* Set, because centring with `left: 50%` leaves them only the other half of
+     the screen to size themselves in. */
+  .toasts {
+    width: 85%;
+  }
+
+  .toast__message {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .viewer {

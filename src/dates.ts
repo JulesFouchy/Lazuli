@@ -122,8 +122,6 @@ export function fileStamp(when: Date = new Date()): string {
 
 /** `3 days`, `1 day`, `2 months` — the label on a timeline gap connector. */
 export function formatGap(days: number): string {
-  // Its own phrase because French counts zero in the singular.
-  if (days === 0) return t("0 days");
   if (days < 60) return days === 1 ? t("1 day") : t("{count} days", { count: days });
   const months = Math.round(days / 30.44);
   if (months < 24) return t("{count} months", { count: months });

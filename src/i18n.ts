@@ -100,8 +100,6 @@ const FRENCH = {
     "Le nom du projet. Le Markdown fonctionne ici",
   "New entry": "Nouvelle entrée",
   "Could not rename the project": "Impossible de renommer le projet",
-  "No entries yet. Add the first one to start the timeline.":
-    "Aucune entrée. Ajoutez la première pour commencer la chronologie.",
   "Who wrote this": "Qui a écrit ceci",
   "No note": "Pas de note",
   "Entry illustration": "Image de l’entrée",
@@ -259,7 +257,6 @@ const FRENCH = {
 
   // Dates and gaps
   "Day {day}": "Jour {day}",
-  "0 days": "0 jour",
   "1 day": "1 jour",
   "{count} days": "{count} jours",
   "{count} months": "{count} mois",

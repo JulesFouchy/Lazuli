@@ -70,8 +70,7 @@ export const HAS_RAW_IPC = platform !== "android";
  * Back and forward as the pointing device's own gesture.
  *
  * The mouse's thumb buttons and a trackpad's sideways two-finger swipe. A
- * phone has the system back gesture instead, which is the OS's to handle and
- * not ours to imitate.
+ * finger's swipe across the screen is not one of them: see `swipe.ts`.
  */
 export const HAS_MOUSE_HISTORY = !MOBILE;
 

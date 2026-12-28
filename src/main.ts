@@ -85,6 +85,7 @@ import { openTrashDialog } from "./trash-view";
 import { displayedEntries, renderTimeline } from "./timeline";
 import { storageGranted, storageRequest } from "./storage-access";
 import { startTitlebar } from "./titlebar";
+import { onSwipe } from "./swipe";
 import { clear, el, isEditing, settled, toast, toastError } from "./ui";
 
 function appRoot(): HTMLElement {
@@ -1471,9 +1472,7 @@ let peakSpeed = 0;
 let fallen = false;
 
 window.addEventListener("wheel", (event) => {
-  // Android has this gesture already, at the edge of the screen and drawn by
-  // the system. Reading it a second time here would be two answers to one
-  // swipe.
+  // A phone has no trackpad; a finger's swipe is `onSwipe`, below.
   if (!HAS_MOUSE_HISTORY) return;
 
   // The viewer claims the up-and-down wheel to walk the timeline, and
@@ -1528,6 +1527,9 @@ window.addEventListener("wheel", (event) => {
   if (delta > 0) goForward();
   else goUp();
 });
+
+// The same gesture made with a finger on the screen.
+onSwipe({ left: goForward, right: goUp });
 
 /**
  * Fullscreen, asked for and read back from the window rather than tracked here.
