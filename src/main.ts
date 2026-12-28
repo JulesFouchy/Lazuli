@@ -72,6 +72,7 @@ import {
 import { closeModal, isModalOpen, onModalDismissed, openModal } from "./modal";
 import { isDeleting, markDeleting, projectKey, unmarkDeleting } from "./pending";
 import {
+  BACK_FROM_EITHER_EDGE,
   HAS_MOUSE_HISTORY,
   HAS_OS_FILE_DROP,
   HAS_WINDOW_CHROME,
@@ -245,12 +246,9 @@ function launchView(): HTMLElement {
       if (rows.some((row) => row.path === project.path)) continue;
       rows.splice(Math.min(at, rows.length), 0, project);
     }
-    list.className = rows.length === 0 ? "empty" : "recent";
-    list.replaceChildren(
-      ...(rows.length === 0
-        ? [el("p", { text: t("Nothing opened yet.") })]
-        : rows.map((project) => projectRow(project, list))),
-    );
+    // Its frame would otherwise be drawn around nothing.
+    list.className = rows.length === 0 ? "" : "recent";
+    list.replaceChildren(...rows.map((project) => projectRow(project, list)));
   };
 
   // Painted from the last list before the fresh one is asked for. Reading the
@@ -1513,11 +1511,13 @@ async function undoInProject(): Promise<void> {
     }
     // The offer this just took up goes, so it cannot be taken twice.
     liveOffers.pop()?.dismiss();
-    toast(outcome.message);
+    if (outcome.message) toast(outcome.message);
     // What came back may be the cover of a row on the launch screen, which no
     // rescan redraws.
     if (!state.project) render();
   } catch (err) {
+    // Rust keeps no record of an undo that failed, so its offer goes too.
+    liveOffers.pop()?.dismiss();
     toastError(t("Could not undo"), err);
   }
 }
@@ -1709,7 +1709,7 @@ window.addEventListener("wheel", (event) => {
 });
 
 // The same gesture made with a finger on the screen.
-onSwipe({ left: goForward, right: goUp });
+onSwipe({ left: BACK_FROM_EITHER_EDGE ? goUp : goForward, right: goUp });
 
 /**
  * Fullscreen, asked for and read back from the window rather than tracked here.

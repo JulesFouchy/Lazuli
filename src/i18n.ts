@@ -54,7 +54,6 @@ const FRENCH = {
   // The launch screen
   "New project": "Nouveau projet",
   "Import project": "Importer un projet",
-  "Nothing opened yet.": "Rien d’ouvert pour l’instant.",
   Delete: "Supprimer",
   Cut: "Couper",
   Copy: "Copier",
@@ -127,7 +126,6 @@ const FRENCH = {
 
   // The entry editor and the viewer
   "This entry is gone.": "Cette entrée n’existe plus.",
-  "What happened today?": "Que s’est-il passé aujourd’hui ?",
   Note: "Note",
   Date: "Date",
   Image: "Image",
@@ -183,7 +181,6 @@ const FRENCH = {
   "Nothing to restore.": "Rien à restaurer.",
   "Could not read what was deleted": "Impossible de lire ce qui a été supprimé",
   Restore: "Restaurer",
-  Restored: "Restauré",
   "Could not restore it": "Impossible de restaurer cet élément",
   "Version not kept: {text}": "Version non gardée : {text}",
   "Deleted today": "Supprimé aujourd’hui",

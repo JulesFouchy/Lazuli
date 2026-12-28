@@ -22,10 +22,12 @@ import { showSpellingSuggestions } from "./api";
 import { attachFormatMenu } from "./format-menu";
 import { t } from "./i18n";
 import {
+  continueList,
   hasFormat,
   highlight,
   toggleFormat,
   wordAround,
+  type Edited,
   type Emphasis,
   type Format,
 } from "./markdown";
@@ -184,12 +186,10 @@ export function markdownInput(
     lastPushAt = 0;
   };
 
-  /** Turn a format on or off, as one step to undo. */
-  const toggle = (format: Format): void => {
-    const selected = selectedOffsets(node);
-    const next = toggleFormat(source, selected.start, selected.end, format);
+  /** Make an edit that is not the browser's, as one step to undo. */
+  const apply = (next: Edited, caret: number): void => {
     if (next.source !== source) {
-      undoStack.push({ source, caret: selected.end });
+      undoStack.push({ source, caret });
       if (undoStack.length > MAX_UNDO) undoStack.shift();
       redoStack.length = 0;
       // Whatever is typed next is an edit of its own.
@@ -201,6 +201,18 @@ export function markdownInput(
     }
     if (next.start === next.end) placeCaret(node, next.end);
     else selectRange(node, next.start, next.end);
+  };
+
+  const toggle = (format: Format): void => {
+    const { start, end } = selectedOffsets(node);
+    apply(toggleFormat(source, start, end, format), end);
+  };
+
+  /** Take in the word a phone's keyboard is still composing, before an edit. */
+  const endComposition = (): void => {
+    if (!composing) return;
+    composing = false;
+    read();
   };
 
   node.addEventListener("compositionstart", () => {
@@ -219,6 +231,21 @@ export function markdownInput(
     showPlaceholder(source);
     options.onInput?.(source);
   };
+
+  // Not on `keydown`, where Enter may be about to close the form instead.
+  node.addEventListener("beforeinput", (event) => {
+    const newLine =
+      event.inputType === "insertLineBreak" ||
+      event.inputType === "insertParagraph";
+    if (!newLine || options.singleLine) return;
+    const { start, end } = selectedOffsets(node);
+    const next = continueList(node.textContent ?? "", start, end);
+    if (!next) return;
+    event.preventDefault();
+    endComposition();
+    apply(next, end);
+    scrollToCaret(node);
+  });
 
   node.addEventListener("input", () => {
     if (composing) {
@@ -311,11 +338,7 @@ export function markdownInput(
       return hasFormat(node.textContent ?? "", start, end, format);
     },
     toggle: (format) => {
-      // A phone's keyboard can still be composing the word that was selected.
-      if (composing) {
-        composing = false;
-        read();
-      }
+      endComposition();
       toggle(format);
     },
   });
@@ -376,6 +399,15 @@ export function placeCaret(field: HTMLElement, at: number): void {
   const position = positionAt(field, at);
   if (position) collapse(position.text, position.offset);
   else collapseToEnd(field);
+}
+
+/** Scroll `field` to the caret, which the browser does after its own edits only. */
+function scrollToCaret(field: HTMLElement): void {
+  const caret = window.getSelection()?.getRangeAt(0).getClientRects()[0];
+  if (!caret) return;
+  const box = field.getBoundingClientRect();
+  if (caret.bottom > box.bottom) field.scrollTop += caret.bottom - box.bottom + 9;
+  else if (caret.top < box.top) field.scrollTop -= box.top - caret.top + 9;
 }
 
 /** Select the characters from `start` to `end`, counting through the markup. */

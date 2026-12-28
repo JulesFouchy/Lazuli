@@ -219,7 +219,6 @@ function editorBody(
 
   const note = markdownInput({
     class: "input md-input--note",
-    placeholder: t("What happened today?"),
     onInput: () => {
       edits += 1;
       window.clearTimeout(timer);

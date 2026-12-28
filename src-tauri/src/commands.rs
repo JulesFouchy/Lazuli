@@ -69,7 +69,6 @@ struct Trashed {
     /// An id rather than a path because the file is still in the project, where
     /// [`restore_trashed`] can reach it once this session is over.
     id: String,
-    /// What it was, so the toast can say what came back.
     what: Deleted,
     /// The entry whose `image:` field was cleared by the delete, if any, so
     /// undo restores the choice and not merely the file.
@@ -78,11 +77,11 @@ struct Trashed {
     cleared_cover: bool,
 }
 
-/// What a deletion was, for the sentence the undo puts on screen.
+/// What a deletion was, which decides whether undoing it has anything to say.
 #[derive(Debug, Clone)]
 enum Deleted {
-    /// An entry folder. Named by a UUID, which is no use in a toast, and which
-    /// nothing can collide with — so it always comes back under its own name.
+    /// An entry folder. Named by a UUID, which nothing can collide with, so it
+    /// always comes back under its own name.
     Entry,
     /// An image, under the filename it had, so undo can say when it had to come
     /// back under a different one.
@@ -889,11 +888,11 @@ fn push_undo(open: &mut OpenProject, record: Undoable) {
     }
 }
 
-/// What an undo did, so the UI can say so.
+/// What an undo did.
 #[derive(Debug, Serialize)]
 pub struct UndoOutcome {
-    /// Human-readable summary for the toast.
-    pub message: String,
+    /// Something to say that the page does not show by itself.
+    pub message: Option<String>,
     /// True when there is still something further back to undo.
     pub more: bool,
 }
@@ -910,83 +909,48 @@ pub fn undo_delete(app: AppHandle, state: State<AppState>) -> CmdResult<Option<U
             message,
             more: !open.undo.is_empty(),
         };
+        // Whatever fails below has already been popped, so a second Ctrl+Z moves
+        // further back rather than failing at the same thing again.
         let record = match record {
             Undoable::Deletion(record) => record,
             Undoable::Settling { id, settled } => {
-                let dir = store::entry_dir(&root, &id);
-                return Ok(Some(outcome(
-                    match conflicts::unsettle(&root, &dir, &settled) {
-                        Ok(()) => say(
-                            "Every version of the entry is back",
-                            "Toutes les versions de l’entrée sont revenues",
-                        )
-                        .to_owned(),
-                        Err(err) => could_not_undo(&err),
-                    },
-                )));
+                conflicts::unsettle(&root, &store::entry_dir(&root, &id), &settled)?;
+                return Ok(Some(outcome(None)));
             }
             Undoable::Copying(id) => {
-                let copy = store::entry_dir(&root, &id);
-                return Ok(Some(outcome(match trashcan::put(&root, &copy, None) {
-                    Ok(_) => say("Removed the copy", "Copie supprimée").to_owned(),
-                    Err(err) => could_not_undo(&err),
-                })));
+                trashcan::put(&root, &store::entry_dir(&root, &id), None)?;
+                return Ok(Some(outcome(None)));
             }
             Undoable::Moving(moved) => {
-                return Ok(Some(outcome(match transfer::move_back(&root, &moved) {
-                    Ok(()) => say(
-                        "The entry is back in the project it came from",
-                        "L’entrée est revenue dans son projet d’origine",
-                    )
-                    .to_owned(),
-                    Err(err) => could_not_undo(&err),
-                })));
+                transfer::move_back(&root, &moved)?;
+                return Ok(Some(outcome(None)));
             }
         };
-        let message = match trashcan::restore(&root, &record.id) {
-            Ok(restored_as) => {
-                // Re-point the entry or cover at the file, under whatever name
-                // it came back as: clearing the choice was part of the delete,
-                // so undoing must put it back too.
-                if let Some(id) = &record.cleared_choice_for {
-                    store::update_entry(&root, id, None, None, Some(Some(&restored_as)))?;
-                }
-                if record.cleared_cover {
-                    let mut meta = store::read_meta(&root)?;
-                    meta.cover = Some(restored_as.clone());
-                    store::write_meta(&root, &meta)?;
-                }
-
-                match &record.what {
-                    Deleted::Entry => say("Restored the entry", "Entrée restaurée").to_owned(),
-                    Deleted::File(name) if &restored_as == name => {
-                        say(
-                            format!("Restored {restored_as}"),
-                            format!("{restored_as} restauré"),
-                        )
-                    }
-                    // The old name was taken in the meantime; say so rather
-                    // than letting a file appear under a name nobody chose.
-                    Deleted::File(_) => say(
-                        format!("Restored as {restored_as}"),
-                        format!("Restauré sous le nom {restored_as}"),
-                    ),
-                }
-            }
-            // The trash was emptied by hand, or the deletion is old enough that
-            // its contents have gone on to the system Recycle Bin. The record is
-            // already popped, so a second Ctrl+Z moves further back.
-            Err(err) => could_not_undo(&err),
+        // Fails when the trash was emptied by hand, or the deletion is old
+        // enough that its contents have gone on to the system Recycle Bin.
+        let restored_as = trashcan::restore(&root, &record.id)?;
+        // Re-point the entry or cover at the file, under whatever name it came
+        // back as: clearing the choice was part of the delete, so undoing must
+        // put it back too.
+        if let Some(id) = &record.cleared_choice_for {
+            store::update_entry(&root, id, None, None, Some(Some(&restored_as)))?;
+        }
+        if record.cleared_cover {
+            let mut meta = store::read_meta(&root)?;
+            meta.cover = Some(restored_as.clone());
+            store::write_meta(&root, &meta)?;
+        }
+        let message = match &record.what {
+            // The old name was taken in the meantime; say so rather than
+            // letting a file appear under a name nobody chose.
+            Deleted::File(name) if &restored_as != name => Some(say(
+                format!("Restored as {restored_as}"),
+                format!("Restauré sous le nom {restored_as}"),
+            )),
+            _ => None,
         };
         Ok(Some(outcome(message)))
     })?)
-}
-
-fn could_not_undo(err: &anyhow::Error) -> String {
-    say(
-        format!("Could not undo: {err:#}"),
-        format!("Impossible d’annuler : {err:#}"),
-    )
 }
 
 /// Run blocking filesystem work away from the main thread.

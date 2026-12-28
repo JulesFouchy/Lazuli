@@ -12,7 +12,6 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - The Undo message stays on screen for fifteen seconds on a phone, rather than six.
 - **The Trash button is now "Restore deleted items"**, on a project's right-click menu in the projects list and at the bottom of its Settings. It lists the entries, the pictures and the versions of an entry you did not keep that can still be put back.
 - **A deleted project can be restored** long after its Undo message has gone, from the bottom of Settings on the projects list. After thirty days it goes to the Recycle Bin, or for good on a phone, as was always promised: until now deleted projects were never cleared.
-- **The note's placeholder goes away as soon as you type on a phone.** "What happened today?" could stay on screen behind the first word, until the keyboard had finished with it. It also shows in an empty note from the start now, where it was missing until you had typed something and erased it.
 - **One failure no longer stops every project from opening.** On a phone, an operation cut short while Lazuli was in the background could leave every project answering "Could not open that folder: … opening lock was poisoned" until the app was restarted.
 - A message about something that went wrong inside Lazuli now says where, and the same line is kept in `panics.log` in Lazuli's own settings folder.
 - **Select some text and a bar of buttons comes up over it**: bold, italic, strikethrough, title, list and code, in every field that takes Markdown. A project's name is one line, so it has no title or list. A button that is lit takes its format off again. On a phone the bar is under the text, because the phone puts its own Cut and Copy above.
@@ -30,7 +29,11 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - **Copy a picture from one entry to another, or to a cover**: Copy is on its menu under Image and among the covers, and Paste is on the menu there too. Ctrl+V works as well.
 - The sample of a date and buttons under Accent is gone from Settings, and the colour you mixed yourself sits in the middle of its ring.
 - Among the deleted items, an entry with no note shows its date alone.
-- Adding a picture no longer brings up a message to say so: the picture is there to see.
+- Adding a picture, undoing something or restoring a deleted item no longer brings up a message to say so: the result is there to see.
+- **A new line in a list starts with its own dash**, or the next number. On an item you have left empty, it ends the list instead.
+- **Swiping between pictures on a phone slides them side by side**, the next one following your finger, instead of jumping to it when you let go.
+- On Android, a swipe in either direction goes back, as the system's own gesture does. A second swipe to the left used to reopen what the first had closed.
+- An empty note and an empty projects list no longer have words in them, and the button giving Lazuli access to its folder is centred on Android.
 
 ## 0.5.0 — 2026-12-28
 

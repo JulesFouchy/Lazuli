@@ -75,6 +75,15 @@ export const HAS_RAW_IPC = platform !== "android";
 export const HAS_MOUSE_HISTORY = !MOBILE;
 
 /**
+ * The system's own back gesture starts from either edge of the screen.
+ *
+ * So a finger going left already means back there. Were it forward when it
+ * starts further in, the second of two swipes to the left would reopen the
+ * dialog the first one closed.
+ */
+export const BACK_FROM_EITHER_EDGE = platform === "android";
+
+/**
  * Whether the thing pointing at the page right now is a finger.
  *
  * Asked each time rather than answered once: a laptop can have both a

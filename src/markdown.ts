@@ -514,6 +514,47 @@ export function hasFormat(
   return on.length > 0 && on.every(Boolean);
 }
 
+/**
+ * What a new line does inside a list: it is an item too, or, on an item with
+ * nothing in it, the list ends there.
+ *
+ * Null where it is only a new line: outside a list, or in front of an item's
+ * text.
+ */
+export function continueList(
+  source: string,
+  start: number,
+  end: number,
+): Edited | null {
+  const line = lineAround(source, start);
+  const begins = start === 0 ? 0 : source.lastIndexOf("\n", start - 1) + 1;
+  const whole = source.slice(begins, line.to);
+  const bullet = BULLET.exec(whole);
+  const item = bullet ?? NUMBERED.exec(whole);
+  if (!item || start < line.from) return null;
+
+  const [, indent, marker, gap, text] = item;
+  if (!text.trim() && end <= line.to) {
+    // The last line of a field is only drawn, and can only hold the caret, with
+    // a newline after it, which the browser writes for a new line of its own.
+    const last = begins > 0 && line.to === source.length;
+    return {
+      source: source.slice(0, begins) + (last ? "\n" : source.slice(line.to)),
+      start: begins,
+      end: begins,
+    };
+  }
+  const next = bullet
+    ? marker
+    : `${Number.parseInt(marker, 10) + 1}${marker.slice(-1)}`;
+  const before = `${source.slice(0, start)}\n${indent}${next}${gap}`;
+  return {
+    source: before + source.slice(end),
+    start: before.length,
+    end: before.length,
+  };
+}
+
 const isLineKind = (format: Format): format is LineKind => format in PREFIXES;
 
 /** The lines a selection reaches into, blank ones left out. */

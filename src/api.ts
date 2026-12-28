@@ -166,7 +166,8 @@ export interface ListedProject {
 }
 
 export interface UndoOutcome {
-  message: string;
+  /** Something to say that the page does not show by itself. */
+  message: string | null;
   more: boolean;
 }
 

@@ -17,7 +17,7 @@ import { formatRealWorld } from "./dates";
 import { t } from "./i18n";
 import { plainText } from "./markdown";
 import { openModal } from "./modal";
-import { el, settled, toast, toastError } from "./ui";
+import { el, settled, toastError } from "./ui";
 
 /** How long the trash keeps things: `RETENTION_DAYS` in `trashcan.rs`. */
 const RETENTION_DAYS = 30;
@@ -59,7 +59,6 @@ export function openTrashDialog(
       await (project === null
         ? restoreDeletedProject(item.trash, item.id)
         : restoreTrashed(project, item.id));
-      toast(t("Restored"));
       onRestored();
     } catch (err) {
       toastError(t("Could not restore it"), err);
