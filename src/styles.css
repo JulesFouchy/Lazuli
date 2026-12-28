@@ -469,12 +469,6 @@ input {
   color: var(--text);
 }
 
-.button--danger:hover {
-  color: var(--danger);
-  border-color: var(--danger);
-  background: var(--danger-soft);
-}
-
 .field {
   display: flex;
   flex-direction: column;
@@ -1798,6 +1792,8 @@ body.dragging * {
   font-size: 14px;
 }
 
+/* Always on in the sheet: a finger has no hover to say it with. */
+.menu-sheet .menu__item--danger,
 .menu__item--danger:hover {
   color: var(--danger);
   background: var(--danger-soft);
