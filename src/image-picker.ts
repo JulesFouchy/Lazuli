@@ -147,7 +147,7 @@ function thumbnail(filename: string, options: PickerOptions): HTMLElement {
       oncontextmenu: (event: Event) =>
         openContextMenu(event as MouseEvent, [
           {
-            label: t("Delete image"),
+            label: t("Delete"),
             danger: true,
             run: () => void deleteImage(filename, options),
           },

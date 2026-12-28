@@ -140,7 +140,6 @@ const FRENCH = {
   "No note": "Pas de note",
   "No note yet": "Pas encore de note",
   "Entry illustration": "Image de l’entrée",
-  "Delete entry": "Supprimer l’entrée",
   "{date} — click to switch every date":
     "{date} — cliquer pour changer toutes les dates",
   "Could not save the date format": "Impossible d’enregistrer le format de date",
@@ -189,7 +188,6 @@ const FRENCH = {
     "Déposez des images ici, ou collez-en une : un fichier, une capture d’écran ou un chemin copié. Toutes les images ajoutées sont gardées.",
   "{name} (chosen)": "{name} (choisie)",
   "{name} — click to choose": "{name} — cliquer pour choisir",
-  "Delete image": "Supprimer l’image",
   "Added {name}": "{name} ajoutée",
   "Added 1 image": "1 image ajoutée",
   "Added {count} images": "{count} images ajoutées",

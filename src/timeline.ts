@@ -204,7 +204,7 @@ function entryCard(
       oncontextmenu: (event: Event) =>
         openContextMenu(event as MouseEvent, [
           {
-            label: t("Delete entry"),
+            label: t("Delete"),
             danger: true,
             run: () => handlers.deleteEntry(entry),
           },
