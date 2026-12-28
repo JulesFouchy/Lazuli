@@ -376,6 +376,280 @@ export function hasMarkup(source: string): boolean {
   return plainInline(source) !== source;
 }
 
+// --- turning emphasis on and off --------------------------------------------
+
+export type Emphasis = keyof Style;
+
+/** What a shortcut writes for each emphasis. */
+const MARKS: Record<Emphasis, string> = {
+  bold: "**",
+  italic: "*",
+  code: "`",
+  strike: "~~",
+};
+
+/** One emphasis in a line, its markers included, as offsets into the source. */
+interface Span {
+  mark: string;
+  from: number;
+  to: number;
+}
+
+/** A replacement of the `remove` characters at `at`. */
+interface Edit {
+  at: number;
+  remove: number;
+  insert: string;
+  /** Goes before what it marks, so a caret standing exactly there moves past it. */
+  opens: boolean;
+}
+
+/** A line's own text: where it starts, past any `#` or `-`, and where it ends. */
+interface Line {
+  from: number;
+  to: number;
+}
+
+export interface Edited {
+  source: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * Turn an emphasis on or off for what is selected, or for the word the caret
+ * is in when nothing is.
+ *
+ * What comes back has to be source the scanner reads as that emphasis, which is
+ * why this works a line at a time, leaves a line's `#` or `-` outside, and
+ * widens to take in whole any other emphasis the selection cuts through.
+ */
+export function toggleEmphasis(
+  source: string,
+  start: number,
+  end: number,
+  style: Emphasis,
+): Edited {
+  if (start === end) return toggleAtCaret(source, start, style);
+
+  const parts: { line: Line; from: number; to: number; on?: Span }[] = [];
+  for (let at = start; at <= end; ) {
+    const line = lineAround(source, at);
+    let from = Math.max(start, line.from);
+    let to = Math.min(end, line.to);
+    // A delimiter beside a space neither opens nor closes.
+    while (from < to && /\s/.test(source[from])) from += 1;
+    while (to > from && /\s/.test(source[to - 1])) to -= 1;
+    if (from < to) {
+      const on = spansIn(source, line).find(
+        (span) => carries(span, style) && span.from <= from && to <= span.to,
+      );
+      parts.push({ line, from, to, on });
+    }
+    at = line.to + 1;
+  }
+  // Off only when all of it is on, so a half-bold selection becomes bold.
+  const edits = parts.every((part) => part.on)
+    ? parts.flatMap(({ on }) => (on ? strip(on, style) : []))
+    : parts.flatMap(({ line, from, to, on }) =>
+        on ? [] : wrap(source, line, from, to, style),
+      );
+  return applyEdits(source, start, end, edits);
+}
+
+/**
+ * The same with nothing selected.
+ *
+ * At the end of an emphasis it steps out of it, so that Ctrl+B, a word, Ctrl+B
+ * types one bold word. Away from any word it writes an empty pair to type into,
+ * or takes that pair back.
+ */
+function toggleAtCaret(source: string, at: number, style: Emphasis): Edited {
+  const mark = MARKS[style];
+  const line = lineAround(source, at);
+  const caret = Math.max(at, line.from);
+
+  const inside = spansIn(source, line).find(
+    (span) =>
+      carries(span, style) &&
+      caret >= span.from + span.mark.length &&
+      caret <= span.to - span.mark.length,
+  );
+  if (inside) {
+    return caret === inside.to - inside.mark.length
+      ? { source, start: inside.to, end: inside.to }
+      : applyEdits(source, caret, caret, strip(inside, style));
+  }
+
+  if (insideEmptyPair(source, caret, mark)) {
+    return applyEdits(source, caret, caret, [
+      { at: caret - mark.length, remove: mark.length * 2, insert: "", opens: true },
+    ]);
+  }
+
+  const text = source.slice(line.from, line.to);
+  const column = caret - line.from;
+  // A caret just after a word's last letter is still in that word.
+  const word =
+    wordAround(text, column) ?? (column > 0 ? wordAround(text, column - 1) : null);
+  const from = word ? line.from + word.start : caret;
+  const to = word ? line.from + word.end : caret;
+  return applyEdits(source, caret, caret, wrap(source, line, from, to, style));
+}
+
+function lineAround(source: string, at: number): Line {
+  const begins = at === 0 ? 0 : source.lastIndexOf("\n", at - 1) + 1;
+  const newline = source.indexOf("\n", at);
+  const to = newline < 0 ? source.length : newline;
+  const line = source.slice(begins, to);
+  const item = BULLET.exec(line) ?? NUMBERED.exec(line);
+  const text = HEADING.exec(line)?.[3] ?? item?.[4] ?? line;
+  return { from: to - text.length, to };
+}
+
+/** Every emphasis in a line, outer ones before those inside them. */
+function spansIn(source: string, line: Line): Span[] {
+  const spans: Span[] = [];
+  const open: Span[] = [];
+  let at = line.from;
+  for (const token of scan(source.slice(line.from, line.to), PLAIN)) {
+    const next = at + token.text.length;
+    // An escape's backslash is a marker too, and pairs with nothing.
+    if (token.marker && token.text !== "\\") {
+      // A mark never nests in itself, so meeting it again is meeting its end.
+      if (open[open.length - 1]?.mark === token.text) {
+        open[open.length - 1].to = next;
+        open.pop();
+      } else {
+        const span = { mark: token.text, from: at, to: next };
+        spans.push(span);
+        open.push(span);
+      }
+    }
+    at = next;
+  }
+  return spans;
+}
+
+function carries(span: Span, style: Emphasis): boolean {
+  if (span.mark[0] === "`") return style === "code";
+  return !!DELIMITERS.find(({ mark }) => mark === span.mark)?.adds[style];
+}
+
+/** Take one emphasis off a span, which for a `***` leaves the other on it. */
+function strip(span: Span, style: Emphasis): Edit[] {
+  const remove = style === "code" ? span.mark.length : MARKS[style].length;
+  return [
+    { at: span.from, remove, insert: "", opens: true },
+    { at: span.to - remove, remove, insert: "", opens: false },
+  ];
+}
+
+function wrap(
+  source: string,
+  line: Line,
+  from: number,
+  to: number,
+  style: Emphasis,
+): Edit[] {
+  const spans = spansIn(source, line);
+  // Until nothing is cut through, since taking in one span can cut another. A
+  // code span is taken whole even from the inside, where a delimiter is text.
+  for (let settled = false; !settled; ) {
+    settled = true;
+    for (const span of spans) {
+      const apart = to <= span.from || from >= span.to;
+      const around = from <= span.from && to >= span.to;
+      const within =
+        span.mark[0] !== "`" &&
+        from >= span.from + span.mark.length &&
+        to <= span.to - span.mark.length;
+      if (apart || around || within) continue;
+      from = Math.min(from, span.from);
+      to = Math.max(to, span.to);
+      settled = false;
+    }
+  }
+
+  // One emphasis over the lot replaces those already under it.
+  const replaced = spans.filter(
+    (span) => carries(span, style) && span.from >= from && span.to <= to,
+  );
+  const mark = markFor(style, from, to, spans, replaced);
+  // An underscore against a letter is a letter, so it takes the whole word.
+  if (mark[0] === "_") {
+    while (from > line.from && isWordChar(source[from - 1])) from -= 1;
+    while (to < line.to && isWordChar(source[to])) to += 1;
+  }
+  return [
+    { at: from, remove: 0, insert: mark, opens: true },
+    ...replaced.flatMap((span) => strip(span, style)),
+    { at: to, remove: 0, insert: mark, opens: false },
+  ];
+}
+
+/**
+ * Asterisks, or underscores where asterisks would run into others at one end
+ * only: `*a **b***` closes nothing, where `_a **b**_` is what was meant.
+ */
+function markFor(
+  style: Emphasis,
+  from: number,
+  to: number,
+  spans: Span[],
+  replaced: Span[],
+): string {
+  const mark = MARKS[style];
+  if (mark[0] !== "*") return mark;
+  const lopsided = spans.some((span) => {
+    if (span.mark[0] !== "*") return false;
+    if (replaced.includes(span) && span.mark.length === mark.length) return false;
+    const length = span.mark.length;
+    const opens = from === span.from || from === span.from + length;
+    const closes = to === span.to || to === span.to - length;
+    return opens !== closes;
+  });
+  return lopsided ? mark.replaceAll("*", "_") : mark;
+}
+
+/** Whether the caret stands in a pair of `mark` with nothing typed in it yet. */
+function insideEmptyPair(source: string, at: number, mark: string): boolean {
+  let before = 0;
+  while (source[at - before - 1] === mark[0]) before += 1;
+  const each = Math.min(before, runLength(source, at, mark[0]));
+  // `**` is bold and `***` is both, so an italic is an odd one out.
+  return mark === "*" ? each % 2 === 1 : each >= mark.length;
+}
+
+/** Apply edits, carrying the selection across them. */
+function applyEdits(
+  source: string,
+  start: number,
+  end: number,
+  edits: Edit[],
+): Edited {
+  const ordered = [...edits].sort((a, b) => a.at - b.at);
+  const moved = (position: number): number => {
+    let by = 0;
+    for (const { at, remove, insert, opens } of ordered) {
+      if (position < at || (position === at && !opens)) continue;
+      by += insert.length - Math.min(remove, position - at);
+    }
+    return position + by;
+  };
+  let result = "";
+  let from = 0;
+  for (const { at, remove, insert } of ordered) {
+    result += source.slice(from, at) + insert;
+    from = at + remove;
+  }
+  return {
+    source: result + source.slice(from),
+    start: moved(start),
+    end: moved(end),
+  };
+}
+
 // --- the scanner ----------------------------------------------------------
 
 /** Walk `source`, emitting tokens; recurses once per nested emphasis. */

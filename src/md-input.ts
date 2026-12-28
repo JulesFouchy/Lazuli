@@ -20,7 +20,12 @@
 
 import { showSpellingSuggestions } from "./api";
 import { t } from "./i18n";
-import { highlight, wordAround } from "./markdown";
+import {
+  highlight,
+  toggleEmphasis,
+  wordAround,
+  type Emphasis,
+} from "./markdown";
 import { el, toastError } from "./ui";
 
 /**
@@ -79,6 +84,14 @@ const UNDO_COALESCE_MS = 500;
 
 /** Cap on the undo stack, so a long editing session does not grow without bound. */
 const MAX_UNDO = 200;
+
+/** The keys that turn an emphasis on and off, with Ctrl or Cmd held. */
+const EMPHASIS_KEYS = new Map<string, Emphasis>([
+  ["b", "bold"],
+  ["i", "italic"],
+  ["e", "code"],
+  ["shift+x", "strike"],
+]);
 
 interface Snapshot {
   source: string;
@@ -173,6 +186,25 @@ export function markdownInput(
     lastPushAt = 0;
   };
 
+  /** Turn an emphasis on or off, as one step to undo. */
+  const emphasise = (style: Emphasis): void => {
+    const selected = selectedOffsets(node);
+    const next = toggleEmphasis(source, selected.start, selected.end, style);
+    if (next.source !== source) {
+      undoStack.push({ source, caret: selected.end });
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      redoStack.length = 0;
+      // Whatever is typed next is an edit of its own.
+      lastPushAt = 0;
+      source = next.source;
+      node.classList.toggle("md-input--empty", source.length === 0);
+      paint(next.end);
+      options.onInput?.(source);
+    }
+    if (next.start === next.end) placeCaret(node, next.end);
+    else selectRange(node, next.start, next.end);
+  };
+
   node.addEventListener("compositionstart", () => {
     composing = true;
   });
@@ -220,6 +252,17 @@ export function markdownInput(
       const previous = undoStack.pop();
       if (previous) restore(previous, redoStack);
       return;
+    }
+    // Not with Alt: AltGr is Ctrl+Alt on Windows, and AltGr+E is how a French
+    // keyboard types a euro sign.
+    if (ctrl && !event.altKey && !composing) {
+      const key = event.key.toLowerCase();
+      const style = EMPHASIS_KEYS.get(event.shiftKey ? `shift+${key}` : key);
+      if (style) {
+        event.preventDefault();
+        emphasise(style);
+        return;
+      }
     }
     // The spelling suggestions for the word under the caret. They live in the
     // webview's own context menu and nowhere else, so this asks Rust to press
@@ -292,6 +335,19 @@ export function caretOffset(field: HTMLElement): number {
   range.selectNodeContents(field);
   range.setEnd(caret.endContainer, caret.endOffset);
   return range.toString().length;
+}
+
+/** The selection as character offsets, which are the same when it is a caret. */
+function selectedOffsets(field: HTMLElement): { start: number; end: number } {
+  const end = caretOffset(field);
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return { start: end, end };
+  const { startContainer, startOffset } = selection.getRangeAt(0);
+  if (!field.contains(startContainer)) return { start: end, end };
+  const range = document.createRange();
+  range.selectNodeContents(field);
+  range.setEnd(startContainer, startOffset);
+  return { start: range.toString().length, end };
 }
 
 /** Put the caret `at` characters into `field`, counting through its markup. */
