@@ -474,10 +474,10 @@ function banner(project: Project): HTMLElement {
           // The banner beneath opens the cover picker.
           onclick: (event: Event) => event.stopPropagation(),
         },
+        iconButton("trash", t("Trash"), () => openHere({ kind: "trash" })),
         iconButton("settings", t("Settings"), () =>
           openHere({ kind: "settings" }),
         ),
-        iconButton("trash", t("Trash"), () => openHere({ kind: "trash" })),
       ),
     ),
   );
