@@ -843,6 +843,34 @@ body.dragging * {
   padding: 14px 18px 10px;
 }
 
+/* Today, at the top of the timeline. It has nothing to open, so it does not
+   answer the pointer the way an entry does. */
+.card--today,
+.card--today:hover {
+  border-color: var(--line);
+  box-shadow: var(--shadow-1);
+  cursor: default;
+  transform: none;
+}
+
+.card--today .card__head {
+  align-items: center;
+  padding: 12px 12px 12px 18px;
+}
+
+.card--today .button {
+  margin-left: auto;
+}
+
+/* The same distance as between two entries of one day. */
+.today__same-day {
+  height: 10px;
+}
+
+.today__apart {
+  height: 28px;
+}
+
 /* The clickable date. Monospaced so toggling formats does not reflow the row
    under the cursor mid-click. */
 .date-toggle {

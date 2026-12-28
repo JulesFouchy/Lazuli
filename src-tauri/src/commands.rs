@@ -513,6 +513,12 @@ pub fn set_cover(
 
 // --- entries -------------------------------------------------------------
 
+/// The journal day in progress, for the card at the top of the timeline.
+#[tauri::command]
+pub fn today() -> NaiveDate {
+    dates::today()
+}
+
 /// Add an entry for `date`, defaulting to the journal day in progress.
 ///
 /// The 5am rule lives in that default: opening the app at 02:00 offers

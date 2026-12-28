@@ -97,8 +97,7 @@ const FRENCH = {
   "Click to change the cover": "Cliquer pour changer la couverture",
   "The project's name. Markdown works here":
     "Le nom du projet. Le Markdown fonctionne ici",
-  // Short, because it shares a phone's width with the rest of the toolbar.
-  "New entry": "+ Entrée",
+  "New entry": "Nouvelle entrée",
   "Newest ↓": "Récentes ↓",
   "Oldest ↑": "Anciennes ↑",
   "Reverse the timeline": "Inverser la chronologie",

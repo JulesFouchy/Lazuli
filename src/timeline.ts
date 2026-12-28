@@ -18,6 +18,7 @@ import { el } from "./ui";
 
 
 export interface TimelineHandlers {
+  addEntry: () => void;
   /** A click on the picture: the picture, full size. */
   viewEntry: (entry: Entry) => void;
   /** A click anywhere else on the card. */
@@ -52,10 +53,12 @@ export function renderTimeline(
   project: Project,
   handlers: TimelineHandlers,
   newestFirst: boolean,
+  today: string | null,
 ): HTMLElement {
   const container = el("div", { class: "timeline__list" });
 
   const entries = visibleEntries(project);
+  container.append(todayCard(project, handlers, today));
 
   if (entries.length === 0) {
     container.append(
@@ -88,8 +91,58 @@ export function renderTimeline(
     pieces.push(daySection(project, day, handlers, newestFirst));
   });
 
+  // Today joins the timeline only where the latest entry is what follows it.
+  // Read from the oldest, or with an entry dated ahead of today, there is no
+  // gap to label, and it stands apart instead.
+  const latest = entries[entries.length - 1].journal_date;
+  const since = today && newestFirst ? daysBetween(latest, today) : -1;
+  container.append(
+    since > 0
+      ? gapConnector(since)
+      : el("div", {
+          class: since === 0 ? "today__same-day" : "today__apart",
+        }),
+  );
+
   container.append(...(newestFirst ? pieces.reverse() : pieces));
   return container;
+}
+
+/**
+ * Today, at the top of the page whichever way it runs, and where an entry is
+ * added.
+ *
+ * It is not an entry, so nothing but its date and its button takes a click.
+ * `today` is null only when Rust could not be asked, and the button works
+ * without it.
+ */
+function todayCard(
+  project: Project,
+  handlers: TimelineHandlers,
+  today: string | null,
+): HTMLElement {
+  const first = project.entries[0];
+  return el(
+    "section",
+    { class: "card card--today" },
+    el(
+      "header",
+      { class: "card__head" },
+      today !== null &&
+        dateToggle({
+          journal_date: today,
+          // The first entry is Day 1, so in an empty project today would be.
+          day_number: first
+            ? first.day_number + daysBetween(first.journal_date, today)
+            : 1,
+        }),
+      el("button", {
+        class: "button button--primary",
+        text: t("New entry"),
+        onclick: () => handlers.addEntry(),
+      }),
+    ),
+  );
 }
 
 /**
@@ -302,7 +355,9 @@ function entryCard(
  * The date label. Clicking it flips every date on the page, so the click must
  * not also open the entry.
  */
-export function dateToggle(entry: Entry): HTMLElement {
+export function dateToggle(
+  entry: Pick<Entry, "journal_date" | "day_number">,
+): HTMLElement {
   return el("button", {
     class: "date-toggle",
     title: t("{date} — click to switch every date", {

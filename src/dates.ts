@@ -2,8 +2,8 @@
 //
 // This mirrors the *formatting* half of `src-tauri/src/dates.rs`. It
 // deliberately does not reimplement the 5am rule: `journal_date` and
-// `day_number` arrive already computed on every entry, so there is exactly one
-// implementation of the rule that matters.
+// `day_number` arrive already computed on every entry, and today's date is asked
+// of Rust, so there is exactly one implementation of the rule that matters.
 
 import { setDateFormat, type DateFormat } from "./api";
 import { language, t } from "./i18n";

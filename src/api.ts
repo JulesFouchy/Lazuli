@@ -274,6 +274,9 @@ export const setSortOrder = (order: SortOrder) =>
 export const showSpellingSuggestions = () =>
   invoke<void>("show_spelling_suggestions");
 
+/** The journal day in progress, `YYYY-MM-DD`. Rust's, so the 5am rule holds. */
+export const journalToday = () => invoke<string>("today");
+
 /** Add an entry. `date` is `YYYY-MM-DD`, defaulting to the journal day in progress. */
 export const createEntry = (date?: string) =>
   invoke<string>("create_entry", { date: date ?? null });

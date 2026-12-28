@@ -18,6 +18,7 @@ import {
   createEntry,
   defaultProjectsDir,
   forgetProject,
+  journalToday,
   listedProjects,
   moveProject,
   openProject,
@@ -100,12 +101,23 @@ interface AppState {
   project: Project | null;
   /** A copy of the open project's `sort_order`, kept by [`adopt`]. */
   newestFirst: boolean;
+  /** The journal day in progress, or null until Rust has said. */
+  today: string | null;
 }
 
 const state: AppState = {
   project: null,
   newestFirst: true,
+  today: null,
 };
+
+/** Ask Rust what day it is, and redraw an open project if that has changed. */
+async function readToday(): Promise<void> {
+  const today = await journalToday().catch(() => state.today);
+  if (today === state.today) return;
+  state.today = today;
+  if (state.project) render();
+}
 
 /**
  * Put a project fresh from Rust on screen. The caller renders.
@@ -485,11 +497,6 @@ function timelineSection(project: Project): HTMLElement {
     el(
       "div",
       { class: "timeline__toolbar" },
-      el("button", {
-        class: "button button--primary",
-        text: t("New entry"),
-        onclick: () => void addEntry(),
-      }),
       el("span", { class: "timeline__spacer" }),
       iconButton("settings", t("Settings"), () =>
         openHere({ kind: "settings" }),
@@ -505,6 +512,7 @@ function timelineSection(project: Project): HTMLElement {
     renderTimeline(
       project,
       {
+        addEntry: () => void addEntry(),
         viewEntry: (entry: Entry) => openHere({ kind: "view", id: entry.id }),
         editEntry: (entry: Entry) => openHere({ kind: "entry", id: entry.id }),
         deleteEntry: (entry: Entry) =>
@@ -514,6 +522,7 @@ function timelineSection(project: Project): HTMLElement {
           settleConflict(entry, version),
       },
       state.newestFirst,
+      state.today,
     ),
   );
 }
@@ -1383,6 +1392,7 @@ void listen<Project>("project-changed", (event) => {
 // syncer runs. A settled project costs a stat per entry and emits nothing.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
+  void readToday();
   if (state.project) void rescanNow();
   // The list too: a syncer may have brought a project, or Android's settings
   // may just have granted the folder they are in.
@@ -1586,6 +1596,10 @@ window.addEventListener("keydown", (event) => {
 
 onDateFormatChange(render);
 
+// Polled rather than timed for the next 5am: a timer that long does not count
+// the hours a laptop spends asleep.
+setInterval(() => void readToday(), 60_000);
+
 // After the inline script in `index.html`, which has already put the theme on
 // the root element; this adds the accent's derived shades and starts following
 // the OS while the choice is `system`.
@@ -1638,8 +1652,9 @@ if (import.meta.env.DEV) {
 }
 
 // `lazuli <folder>` opens straight into that project; otherwise the saved
-// place is shown again, dialog included.
-void startupProject().then(async (path) => {
+// place is shown again, dialog included. Today is waited for with it, so that a
+// project's first paint already has its date.
+void Promise.all([startupProject(), readToday()]).then(async ([path]) => {
   if (path) {
     await openListed(path);
     return;

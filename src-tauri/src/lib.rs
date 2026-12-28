@@ -97,6 +97,7 @@ pub fn run() {
             commands::set_date_format,
             commands::set_sort_order,
             commands::show_spelling_suggestions,
+            commands::today,
             commands::create_entry,
             commands::update_entry,
             commands::set_day_order,
