@@ -4,14 +4,6 @@ What changed in each release, for the person using Lazuli rather than the person
 
 Each version's section becomes the release notes verbatim, so write it before cutting the release — `scripts/release.mjs` refuses a version that has no section here, or one whose heading still says "unreleased". Headings are `## <version> — <date>`.
 
-## 0.6.0 — unreleased
-
-- **Swiping sideways goes back and forward on a touch screen**, as it does on a trackpad: right to leave the entry or the project you are in, left to return to it.
-- Once you have written today's entry, it sits right under the New entry card instead of below a "0 days" line.
-- Messages at the bottom of a phone screen take most of its width, instead of being squeezed into half of it.
-- The menu a long press opens has its text centred.
-- A project with no entries no longer says so: the New entry card is enough.
-
 ## 0.5.0 — 2026-12-28
 
 - **What you delete stays in the project, and Undo works on a Mac.** Deleting an entry, an image or a whole project used to hand it to the system Recycle Bin, which macOS will not let anything read back — so on a Mac the app could only tell you to go and find it in the Trash yourself. Deletions now move into a `.lazuli-trash/` folder instead: inside the project for an entry or an image, and beside your projects for a whole one. Undo works the same way on all three platforms, what you deleted is sitting in the folder where you can see it, and after thirty days it is passed on to the Recycle Bin — Lazuli still throws nothing away itself.
@@ -42,6 +34,9 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - Right-click menus say what each choice does under its name, rather than in a tooltip.
 - **A note that could not be saved is tried again**, every few seconds while the entry is open and once more as you close it. It used to wait for you to type something else. Enter keeps the entry open until its note is saved, so the words are not lost; Escape still closes it.
 - An error message goes by itself once what it was about works again, and failing twice shows it once.
+- **Swiping sideways goes back and forward on a touch screen**, as it does on a trackpad: right to leave the entry or the project you are in, left to return to it.
+- The message after a delete says only "Deleted", with its Undo button.
+- A project with no entries no longer says so: the New entry card is enough.
 
 ## 0.4.0 — 2026-09-22
 

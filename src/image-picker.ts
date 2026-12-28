@@ -27,7 +27,7 @@ export interface PickerOptions {
   /** Called after any change that needs the surrounding view redrawn. */
   onChanged: () => void;
   /** Offered as soon as a delete starts; the promise says whether it stuck. */
-  onDeleted: (filename: string, deleted: Promise<boolean>) => void;
+  onDeleted: (deleted: Promise<boolean>) => void;
 }
 
 export function renderImagePicker(options: PickerOptions): HTMLElement {
@@ -188,7 +188,7 @@ async function deleteImage(
     },
   );
   // Offered at once, like the thumbnail disappearing at once.
-  options.onDeleted(filename, deleted);
+  options.onDeleted(deleted);
   await deleted;
   unmarkDeleting(key);
   options.onChanged();

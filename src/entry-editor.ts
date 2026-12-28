@@ -9,7 +9,6 @@
 import type { Entry, Project } from "./api";
 import { setCover, trashEntry, updateEntry } from "./api";
 import { stopCamera } from "./camera";
-import { formatRealWorld } from "./dates";
 import { draftOf, ensureWritten, type Draft } from "./drafts";
 import { t } from "./i18n";
 import { renderImagePicker } from "./image-picker";
@@ -70,7 +69,7 @@ export interface EditorContext {
    * `deleted` resolves to whether the delete actually happened: the toast goes
    * up before the move into the trash has been asked for.
    */
-  noteDeletion: (what: string, deleted: Promise<boolean>) => void;
+  noteDeletion: (deleted: Promise<boolean>) => void;
 }
 
 export function openEntryEditor(id: string, context: EditorContext): void {
@@ -304,7 +303,7 @@ function imagePicker(entry: Entry, context: EditorContext): HTMLElement {
       }
     },
     onChanged: () => context.refresh(),
-    onDeleted: (filename, deleted) => context.noteDeletion(filename, deleted),
+    onDeleted: (deleted) => context.noteDeletion(deleted),
   });
 }
 
@@ -335,9 +334,7 @@ function moveToTrash(entry: Entry, context: EditorContext): void {
     },
   );
   // Offered at once, like the card disappearing at once.
-  // Formatted, not the raw `2026-09-20`: every other date on screen reads as a
-  // date, and this one appeared beside them in the trash.
-  context.noteDeletion(t("the entry from {date}", { date: formatRealWorld(entry.journal_date) }), deleted);
+  context.noteDeletion(deleted);
   void deleted.then(() => {
     unmarkDeleting(key);
     context.refresh();
@@ -379,19 +376,18 @@ function coverBody(context: EditorContext): HTMLElement {
         }
       },
       onChanged: () => context.refresh(),
-      onDeleted: (filename, deleted) => context.noteDeletion(filename, deleted),
+      onDeleted: (deleted) => context.noteDeletion(deleted),
     }),
   );
 }
 
 /** Shared by both pickers: report what a delete did and how to take it back. */
 export function announceDeletion(
-  what: string,
   deleted: Promise<boolean>,
   undo: () => void,
   onGone?: () => void,
 ): () => void {
-  return toast(t("Deleted {what}", { what }), {
+  return toast(t("Deleted"), {
     action: {
       label: t("Undo"),
       // The toast goes up before the delete has been asked for, so the undo

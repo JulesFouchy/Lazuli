@@ -568,9 +568,9 @@ const editorContext: EditorContext = {
   entry: (id) =>
     state.project?.entries.find((e) => e.id === id) ?? draftOf(id)?.entry ?? null,
   refresh: () => render(),
-  noteDeletion: (what, deleted) => {
+  noteDeletion: (deleted) => {
     const offer: UndoOffer = { dismiss: () => {} };
-    offer.dismiss = announceDeletion(what, deleted, () => void runUndo(), () => {
+    offer.dismiss = announceDeletion(deleted, () => void runUndo(), () => {
       const at = liveOffers.indexOf(offer);
       if (at >= 0) liveOffers.splice(at, 1);
     });
@@ -754,7 +754,7 @@ function deleteProject(project: ListedProject): void {
       return null;
     },
   );
-  offerUndo(t("Deleted {name}", { name: plainText(project.name) }), () =>
+  offerUndo(t("Deleted"), () =>
     undoRemoval(project, at, key, deleted, ({ id, index }) =>
       restoreProject(project.path, id, index),
     ),

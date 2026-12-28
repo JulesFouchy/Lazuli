@@ -70,7 +70,7 @@ const FRENCH = {
   "Could not import that folder": "Impossible d’importer ce dossier",
   "Could not delete {name}": "Impossible de supprimer {name}",
   "Could not forget {name}": "Impossible d’oublier {name}",
-  "Deleted {name}": "« {name} » supprimé",
+  "Deleted": "Supprimé",
   "Forgot {name}": "« {name} » oublié",
 
   // Asking for the phone's storage
@@ -136,8 +136,6 @@ const FRENCH = {
   "Could not delete the entry": "Impossible de supprimer l’entrée",
   "Could not open the spelling suggestions":
     "Impossible d’ouvrir les suggestions d’orthographe",
-  "the entry from {date}": "l’entrée du {date}",
-  "Deleted {what}": "Supprimé : {what}",
   "Cover image": "Image de couverture",
   "Could not set the cover": "Impossible de choisir la couverture",
   "No image chosen": "Aucune image choisie",
