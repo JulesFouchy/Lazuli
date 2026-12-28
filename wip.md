@@ -1,10 +1,4 @@
 ## Triage
-- when deleting an entry or image, the text should just say "delete"
-- drag to reorder entries within a single day
-- Maybe a project should not have a start date, the first entry IS the start of the project, remove the "stared on xxx" sentence on the banner. And then also remove the entries count, and we don't have the readability problem anymore, no more small text on banner
-- shortcut for bold, italic etc
-- there shouldn't be two modes based on if you have one or several tabs, alwyas ame multi tab style, and + button should be aligned in Y
-- Double click on tab name to rename it
 
 - ctrl + scroll to zoom in/out when in project page to better see the whole timeline (and a popup you can click to reset zoom to normal) Maybe it just scales down the image, and when too small we switch to the mode where there is the small square image to the left, and the sentence to the right, which is a nice view mode in and of itself
 
@@ -25,20 +19,15 @@
 - release version 1.0
 - setup store to sell for 1€
 
-error popups like "Not connected to a google account" should auto-disappear when the error gets resolved eg i connect my google account
+- error popups like "Not connected to a google account" should auto-disappear when the error gets resolved eg i connect my google account (do such errors still exist still?)
 
-move all my projects off of the repo, and sync them with drive
+- move all my projects off of the repo, and sync them with drive
 
-mobile version
-web version
+- web version
 
-mcp, or at least a readme to explain the file/folder format so people can easily automate the creation of entries
+- mcp, or at least a readme to explain the file/folder format so people can easily automate the creation of entries
 
 - button to clear from trash now
-- show image in trash, not just its name
-- the Synced button shouldn't flickr on ui refresh, and should say Syncing with a spinner while its not up to date with drive (either uploading or downloading new stuff)
-- the first google sign in sends you back to account selection page instead of telling you its okay, even though you properly signed in and it works already
-
 
 ## Import initial projects
 
