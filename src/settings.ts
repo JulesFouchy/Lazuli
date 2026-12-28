@@ -10,6 +10,7 @@ import {
   BG_PRESETS,
   backgroundColour,
   backgroundColourFor,
+  backgroundVariables,
   customColour,
   normaliseHex,
   onAppearanceChange,
@@ -116,7 +117,11 @@ export function openSettingsDialog(projectName: string | null): void {
   // The wells are built into their rows once and never taken out again; see
   // `paintSwatches`.
   const swatchRow = el("div", { class: "swatches" }, custom);
-  const groundRow = el("div", { class: "swatches" }, customGround);
+  const groundRow = el(
+    "div",
+    { class: "swatches swatches--ground" },
+    customGround,
+  );
 
   const paint = () => {
     const choice = themeChoice();
@@ -152,6 +157,7 @@ export function openSettingsDialog(projectName: string | null): void {
       wellChosen: fromWell[activeTheme()],
       presets: BG_PRESETS[activeTheme()],
       current: backgroundColour(),
+      cardOn: (hex) => backgroundVariables(hex, activeTheme())["--bg-raised"],
       pick: (hex) => {
         fromWell[activeTheme()] = false;
         setBackground(hex);
@@ -234,6 +240,8 @@ export function openSettingsDialog(projectName: string | null): void {
  *
  * `wellChosen` breaks the tie when the well holds a colour that is on the
  * palette too, so that the row has exactly one ring on it rather than two.
+ *
+ * `cardOn` gives the colour of the card drawn on a swatch, for the grounds.
  */
 function paintSwatches(options: {
   row: HTMLElement;
@@ -242,9 +250,13 @@ function paintSwatches(options: {
   wellChosen: boolean;
   presets: { name: string; hex: string }[];
   current: string;
+  cardOn?: (hex: string) => string;
   pick: (hex: string) => void;
 }): void {
-  const { row, well, wellHex, wellChosen, presets, current, pick } = options;
+  const { row, well, wellHex, wellChosen, presets, current, cardOn, pick } =
+    options;
+  const card = (hex: string): string =>
+    cardOn ? `--swatch-card: ${cardOn(hex)}` : "";
 
   const ringed = (hex: string): boolean => current === normaliseHex(hex);
   const wellRinged = wellChosen && ringed(wellHex);
@@ -256,7 +268,7 @@ function paintSwatches(options: {
     ...presets.map(({ name, hex }) =>
       el("button", {
         class: "swatch",
-        style: `background: ${hex}`,
+        style: `background-color: ${hex}; ${card(hex)}`,
         title: name,
         "aria-label": name,
         "aria-pressed": String(ringed(hex) && !wellRinged),
@@ -265,6 +277,7 @@ function paintSwatches(options: {
     ),
   );
   well.value = wellHex;
+  well.style.cssText = card(wellHex);
   well.dataset.chosen = String(wellRinged);
 }
 

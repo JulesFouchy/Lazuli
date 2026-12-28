@@ -1607,6 +1607,28 @@ body.dragging * {
   box-shadow: 0 0 0 2px var(--accent);
 }
 
+/* Larger than an accent, and in the dark theme a miniature page with a card on
+   it: a small dark dot on the lighter dialog looks black whatever its hue, and
+   much of what a ground colours in the app is the cards. The light theme's
+   cards are all but white, which would only hide the colour. */
+.swatches--ground .swatch {
+  width: 64px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+}
+
+:root[data-theme="dark"] .swatches--ground .swatch:not(.swatch--custom),
+:root[data-theme="dark"] .swatches--ground .swatch--custom::-webkit-color-swatch {
+  background-image: linear-gradient(var(--swatch-card), var(--swatch-card));
+  background-size: 76% 66%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.swatches--ground .swatch--custom::-webkit-color-swatch {
+  border-radius: 5px;
+}
+
 /* A live sample of what the accent will look like in use, so the choice is
    made against real controls rather than against a circle. */
 .settings__preview {
