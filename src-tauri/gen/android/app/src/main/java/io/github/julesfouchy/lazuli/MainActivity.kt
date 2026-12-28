@@ -5,12 +5,16 @@ import android.os.Bundle
 import android.os.Environment
 import android.view.View
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  /** wry would walk the webview's own history, which the page does not use. */
+  override val handleBackNavigation = false
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Light icons on the dark bands below, whatever theme the phone is in.
     enableEdgeToEdge(
@@ -25,6 +29,14 @@ class MainActivity : TauriActivity() {
   /** Called before the page is loaded, which is what makes the object visible to it. */
   override fun onWebViewCreate(webView: WebView) {
     webView.addJavascriptInterface(StorageAccess(this), "LazuliStorage")
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        // The page answers whether there was anything to go back from.
+        webView.evaluateJavascript("window.lazuliBack ? window.lazuliBack() : false") { wentBack ->
+          if (wentBack != "true") moveTaskToBack(true)
+        }
+      }
+    })
   }
 
   /**

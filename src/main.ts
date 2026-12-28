@@ -41,7 +41,6 @@ import {
   unclaimedAuthors,
 } from "./api";
 import { openAppearanceDialog } from "./appearance";
-import { startBack } from "./back";
 import { whileBusy } from "./busy";
 import {
   closeContextMenu,
@@ -59,6 +58,8 @@ import {
   refreshEntryEditor,
   type EditorContext,
 } from "./entry-editor";
+import { t } from "./i18n";
+import { iconButton } from "./icons";
 import { addDroppedPaths } from "./image-picker";
 import {
   openLightbox,
@@ -242,22 +243,20 @@ function launchView(): HTMLElement {
       { class: "launch__actions" },
       el("button", {
         class: "button button--primary",
-        text: "New project…",
+        text: t("New project…"),
         onclick: () => newProject(),
       }),
       PROJECTS_LIVE_ANYWHERE
         ? el("button", {
             class: "button",
-            text: "Add project…",
+            text: t("Add project…"),
             onclick: () => void addProject(),
           })
         : null,
       el("span", { class: "launch__spacer" }),
-      el("button", {
-        class: "button button--ghost",
-        text: "Appearance…",
-        onclick: () => openHere({ kind: "appearance" }),
-      }),
+      iconButton("palette", t("Appearance"), () =>
+        openHere({ kind: "appearance" }),
+      ),
       profileButton(),
     ),
   );
@@ -273,7 +272,7 @@ function launchView(): HTMLElement {
     el("button", {
       class: "launch__add",
       text: "+",
-      title: "New tab",
+      title: t("New tab"),
       onclick: () => startNewTab(tabsBox),
     }),
   );
@@ -330,7 +329,7 @@ function launchView(): HTMLElement {
     .then(() => paint(knownTabs ?? []))
     // Without this a failure leaves the screen looking like a first run. It
     // happens: the window can be up and asking before the backend is ready.
-    .catch((err) => toastError("Could not read the project list", err));
+    .catch((err) => toastError(t("Could not read the project list"), err));
 
   return view;
 }
@@ -338,8 +337,8 @@ function launchView(): HTMLElement {
 /** What an empty tab says, which is not the same thing on a first run. */
 function emptyMessage(tabs: ProjectTab[]): string {
   return tabs.length < 2
-    ? "Nothing opened yet."
-    : "Nothing filed here yet. Drag a project onto this tab.";
+    ? t("Nothing opened yet.")
+    : t("Nothing filed here yet. Drag a project onto this tab.");
 }
 
 // --- the tabs --------------------------------------------------------------
@@ -359,7 +358,8 @@ function tabButton(
   const tab = tabs[index];
   const button = el("button", {
     class: `tab${index === showing ? " tab--active" : ""}`,
-    text: tab.name,
+    // The name the first tab is born with is the app's until it is changed.
+    text: tab.name === "Projects" ? t("Projects") : tab.name,
     onclick: () => showTab(index),
     onpointerdown: (event: Event) =>
       beginDrag(event as PointerEvent, {
@@ -381,7 +381,7 @@ function tabButton(
                   ? showing + 1
                   : showing;
           void moveTab(index, to)
-            .catch((err) => toastError("Could not move that tab", err))
+            .catch((err) => toastError(t("Could not move that tab"), err))
             .then(readTabs)
             .catch(() => {})
             .finally(render);
@@ -396,16 +396,16 @@ function tabButton(
       }),
     oncontextmenu: (event: Event) =>
       openContextMenu(event as MouseEvent, [
-        { label: "Rename", run: () => renameTabInPlace(button, tab, index) },
+        { label: t("Rename"), run: () => renameTabInPlace(button, tab, index) },
         ...(index === 0
           ? []
           : [
               {
-                label: "Delete",
-                // The label cannot say where the projects go, and "Delete" on
+                label: t("Delete"),
+                // The label cannot say where the projects go, and t("Delete") on
                 // a tab holding a dozen of them reads like it takes them with
                 // it. It does not: a tab is filing and nothing else.
-                hint: "Removes the tab. Its projects will be moved to the first tab",
+                hint: t("Removes the tab. Its projects will be moved to the first tab"),
                 danger: true,
                 run: () => removeTab(tab, index),
               },
@@ -443,7 +443,7 @@ function renameTabInPlace(
       return;
     }
     void renameTab(index, name)
-      .catch((err) => toastError("Could not rename that tab", err))
+      .catch((err) => toastError(t("Could not rename that tab"), err))
       .then(readTabs)
       .catch(() => {})
       .finally(render);
@@ -465,7 +465,7 @@ function startNewTab(tabsBox: HTMLElement): void {
   const field = el("input", {
     class: "tab tab--field",
     type: "text",
-    placeholder: "Tab name",
+    placeholder: t("Tab name"),
     spellcheck: "false",
   }) as HTMLInputElement;
   namingTab = true;
@@ -486,7 +486,7 @@ function startNewTab(tabsBox: HTMLElement): void {
       .then((index) => {
         activeTab = index;
       })
-      .catch((err) => toastError("Could not add that tab", err))
+      .catch((err) => toastError(t("Could not add that tab"), err))
       .then(readTabs)
       .catch(() => {})
       .finally(() => showTab(activeTab));
@@ -510,14 +510,14 @@ function startNewTab(tabsBox: HTMLElement): void {
 function removeTab(tab: ProjectTab, index: number): void {
   if (currentTab(knownTabs ?? []) === index) activeTab = Math.max(index - 1, 0);
   const removed = deleteTab(index).catch((err) => {
-    toastError(`Could not delete ${tab.name}`, err);
+    toastError(t("Could not delete {name}", { name: tab.name }), err);
     return null;
   });
   void removed.then(readTabs).catch(() => {}).finally(render);
-  offerUndo(`Deleted the ${tab.name} tab`, () => {
+  offerUndo(t("Deleted the {name} tab", { name: tab.name }), () => {
     void removed
       .then((stored) => (stored ? restoreTab(index, stored) : null))
-      .catch((err) => toastError("Could not undo", err))
+      .catch((err) => toastError(t("Could not undo"), err))
       .then(() => {
         activeTab = index;
       })
@@ -576,26 +576,26 @@ function projectRow(
           ...(PROJECTS_LIVE_ANYWHERE
             ? [
                 {
-                  label: "Open in Explorer",
+                  label: t("Open in Explorer"),
                   // The folder itself, not the folder selected in its parent:
                   // what you want from here is to be inside it.
                   run: () =>
                     void openPath(project.path).catch((err) =>
-                      toastError("Could not open that folder", err),
+                      toastError(t("Could not open that folder"), err),
                     ),
                 },
                 {
-                  label: "Forget",
+                  label: t("Forget"),
                   // Which of the two removals is which is the thing to be sure
                   // of before clicking, and neither label can carry it alone.
-                  hint: "Removes it from this list. The folder stays where it is.",
+                  hint: t("Removes it from this list. The folder stays where it is."),
                   run: () => forgetListing(project),
                 },
               ]
             : []),
           {
-            label: "Delete",
-            hint: "Moves the whole project folder into the trash, where it stays for thirty days.",
+            label: t("Delete"),
+            hint: t("Moves the whole project folder into the trash, where it stays for thirty days."),
             danger: true,
             run: () => deleteProject(project),
           },
@@ -646,7 +646,7 @@ function relocate(path: string, slot: Slot): void {
   target.projects.splice(Math.min(slot.index, target.projects.length), 0, moving);
 
   void moveProject(path, slot)
-    .catch((err) => toastError("Could not move that project", err))
+    .catch((err) => toastError(t("Could not move that project"), err))
     .then(readTabs)
     .catch(() => {})
     .finally(render);
@@ -689,7 +689,7 @@ function banner(project: Project): HTMLElement {
       const trimmed = written.trim();
       if (trimmed && trimmed !== project.meta.name) {
         void setProjectName(trimmed, project.meta.name).catch((err) =>
-          toastError("Could not rename the project", err),
+          toastError(t("Could not rename the project"), err),
         );
       }
       // Back to the formatted name either way. The rescan a save triggers
@@ -706,7 +706,7 @@ function banner(project: Project): HTMLElement {
   name.showInstead(renderInline(project.meta.name));
 
   const nameField = name.node;
-  nameField.title = "The project's name. Markdown works here";
+  nameField.title = t("The project's name. Markdown works here");
   nameField.addEventListener("click", (event) => event.stopPropagation());
   nameInput = name;
 
@@ -714,14 +714,14 @@ function banner(project: Project): HTMLElement {
     "header",
     {
       class: `banner${cover ? " banner--cover" : ""}`,
-      title: "Click to change the cover",
+      title: t("Click to change the cover"),
       onclick: () => openHere({ kind: "cover" }),
     },
     cover
       ? showSmall(
           el("img", {
             class: "banner__image",
-            alt: `${plainText(project.meta.name)} cover`,
+            alt: plainText(project.meta.name),
             decoding: "async",
           }) as HTMLImageElement,
           project.root,
@@ -729,7 +729,7 @@ function banner(project: Project): HTMLElement {
           cover,
         )
       : null,
-    el("div", { class: "banner__hint", text: "Click to change the cover" }),
+    el("div", { class: "banner__hint", text: t("Click to change the cover") }),
     // No buttons over the cover: Escape and the mouse's Back button leave the
     // project, and Reveal in Explorer is on the project's own right-click menu
     // on the launch screen.
@@ -741,16 +741,20 @@ function banner(project: Project): HTMLElement {
         "div",
         { class: "banner__meta" },
         el("span", {
-          text: `${project.entries.length} ${
-            project.entries.length === 1 ? "entry" : "entries"
+          text: `${
+            project.entries.length === 1
+              ? t("1 entry")
+              : t("{count} entries", { count: project.entries.length })
           } · `,
         }),
         el("button", {
           class: "banner__start",
           // "started" is part of the target: it is the label for the date, and
           // aiming at eleven characters of date is a small thing to ask.
-          text: `started ${formatRealWorld(project.meta.start_date)}`,
-          title: "Change the start date",
+          text: t("started {date}", {
+            date: formatRealWorld(project.meta.start_date),
+          }),
+          title: t("Change the start date"),
           onclick: (event: Event) => {
             // The banner itself opens the cover picker.
             event.stopPropagation();
@@ -781,7 +785,7 @@ function toggleSortOrder(): void {
   void setSortOrder(state.newestFirst ? "newest" : "oldest").catch((err) => {
     state.newestFirst = previous;
     render();
-    toastError("Could not save the sort order", err);
+    toastError(t("Could not save the sort order"), err);
   });
 }
 
@@ -794,25 +798,18 @@ function timelineSection(project: Project): HTMLElement {
       { class: "timeline__toolbar" },
       el("button", {
         class: "button button--primary",
-        text: "New entry",
+        text: t("New entry"),
         onclick: () => void addEntry(),
       }),
       el("span", { class: "timeline__spacer" }),
+      iconButton("palette", t("Appearance"), () =>
+        openHere({ kind: "appearance" }),
+      ),
+      iconButton("trash", t("Trash"), () => openHere({ kind: "trash" })),
       el("button", {
         class: "button button--ghost",
-        text: "Appearance…",
-        onclick: () => openHere({ kind: "appearance" }),
-      }),
-      el("button", {
-        class: "button button--ghost",
-        text: "Trash…",
-        title: "What you deleted, for thirty days after you deleted it",
-        onclick: () => openHere({ kind: "trash" }),
-      }),
-      el("button", {
-        class: "button button--ghost",
-        text: state.newestFirst ? "Newest first ↓" : "Oldest first ↑",
-        title: "Reverse the timeline",
+        text: state.newestFirst ? t("Newest ↓") : t("Oldest ↑"),
+        title: t("Reverse the timeline"),
         onclick: () => toggleSortOrder(),
       }),
       profileButton(plainText(project.meta.name)),
@@ -887,14 +884,14 @@ const liveOffers: UndoOffer[] = [];
 async function addProject(): Promise<void> {
   const chosen = await openDialog({
     directory: true,
-    title: "Add a Lazuli project",
+    title: t("Add a Lazuli project"),
     defaultPath: await defaultProjectsDir(),
   });
   if (typeof chosen !== "string") return;
   try {
     await whileBusy(fileProject(chosen, { tab: activeTab, index: 0 }));
   } catch (err) {
-    toastError("Could not add that folder", err);
+    toastError(t("Could not add that folder"), err);
     return;
   }
   // Repaints from the cached list and then reads a fresh one; the new row
@@ -928,7 +925,7 @@ async function loadProject(path: string, quiet = false): Promise<boolean> {
     return true;
   } catch (err) {
     if (asked === opensAsked && !quiet) {
-      toastError("Could not open that folder", err);
+      toastError(t("Could not open that folder"), err);
     }
     return false;
   }
@@ -950,7 +947,7 @@ let launchUndo: (() => void) | null = null;
 function offerUndo(message: string, undo: () => void): void {
   const dismiss = toast(message, {
     action: {
-      label: "Undo",
+      label: t("Undo"),
       run: () => {
         launchUndo = null;
         undo();
@@ -989,7 +986,7 @@ function undoRemoval<Removed>(
   render();
   void removal
     .then((removed) => (removed === null ? null : restore(removed)))
-    .catch((err) => toastError("Could not undo", err))
+    .catch((err) => toastError(t("Could not undo"), err))
     // The row stays on screen throughout: it is held here until a list read
     // asked for *after* the restore finished has replaced the cache, so the
     // paint that stops holding it already has the row of its own. A restore
@@ -1021,11 +1018,11 @@ function deleteProject(project: ListedProject): void {
   const deleted = trashProject(project.path).then(
     (trashed) => trashed && { id: trashed.id, slot: trashed.slot ?? at },
     (err) => {
-      toastError(`Could not delete ${plainText(project.name)}`, err);
+      toastError(t("Could not delete {name}", { name: plainText(project.name) }), err);
       return null;
     },
   );
-  offerUndo(`Deleted ${plainText(project.name)}`, () =>
+  offerUndo(t("Deleted {name}", { name: plainText(project.name) }), () =>
     undoRemoval(project, at, key, deleted, ({ id, slot }) =>
       restoreProject(project.path, id, slot),
     ),
@@ -1041,10 +1038,10 @@ function deleteProject(project: ListedProject): void {
  * The rescan that follows is what takes it away.
  */
 function settleConflict(entry: Entry, version: number): void {
-  const label = entry.conflict?.versions[version]?.label ?? "that version";
+  const label = entry.conflict?.versions[version]?.label ?? t("that version");
   void resolveConflict(entry.id, version).then(
-    () => toast(`Kept ${label}`),
-    (err) => toastError("Could not settle that entry", err),
+    () => toast(t("Kept {version}", { version: label })),
+    (err) => toastError(t("Could not settle that entry"), err),
   );
 }
 
@@ -1075,9 +1072,9 @@ async function askWhoYouAre(project: Project): Promise<void> {
     void claimAuthor(me, offered).then(
       (profile) => {
         adoptProfile(profile);
-        if (me) toast(`This device now writes as ${profile.name}`);
+        if (me) toast(t("This device now writes as {name}", { name: profile.name }));
       },
-      (err) => toastError("Could not settle who you are", err),
+      (err) => toastError(t("Could not settle who you are"), err),
     );
   };
 
@@ -1095,17 +1092,14 @@ async function askWhoYouAre(project: Project): Promise<void> {
   });
 
   openModal({
-    title: "Which of these is you?",
+    title: t("Which of these is you?"),
     body: el(
       "div",
       { class: "modal__body-inner" },
       el("p", {
         class: "hint",
         text:
-          "This project has entries by people this device does not know yet. If " +
-          "one of them is you, writing from another device, choose it: this " +
-          "device then writes as them, with their name and picture, and your " +
-          "entries stay under one name.",
+          t("This project has entries by people this device does not know yet. If one of them is you, writing from another device, choose it: this device then writes as them, with their name and picture, and your entries stay under one name."),
       }),
       el("div", { class: "claim" }, ...rows),
     ),
@@ -1114,8 +1108,8 @@ async function askWhoYouAre(project: Project): Promise<void> {
       { class: "modal__foot" },
       el("button", {
         class: "button",
-        text: "None of these",
-        title: "You are new to this project. You will not be asked about these people again.",
+        text: t("None of these"),
+        title: t("You are new to this project. You will not be asked about these people again."),
         onclick: () => answer(null),
       }),
     ),
@@ -1132,11 +1126,11 @@ function forgetListing(project: ListedProject): void {
   const forgotten = forgetProject(project.path).then(
     (slot) => slot ?? at,
     (err) => {
-      toastError(`Could not forget ${plainText(project.name)}`, err);
+      toastError(t("Could not forget {name}", { name: plainText(project.name) }), err);
       return null;
     },
   );
-  offerUndo(`Forgot ${plainText(project.name)}`, () =>
+  offerUndo(t("Forgot {name}", { name: plainText(project.name) }), () =>
     undoRemoval(project, at, key, forgotten, (slot) =>
       restoreListing(project.path, slot),
     ),
@@ -1609,7 +1603,7 @@ async function addEntry(): Promise<void> {
     // the editor once it has.
     setTimeout(() => openHere({ kind: "entry", id }), 0);
   } catch (err) {
-    toastError("Could not add an entry", err);
+    toastError(t("Could not add an entry"), err);
   }
 }
 
@@ -1620,21 +1614,21 @@ async function runUndo(): Promise<void> {
     const undo = launchUndo;
     launchUndo = null;
     if (undo) undo();
-    else toast("Nothing to undo.");
+    else toast(t("Nothing to undo."));
     return;
   }
 
   try {
     const outcome = await undoDelete();
     if (!outcome) {
-      toast("Nothing to undo.");
+      toast(t("Nothing to undo."));
       return;
     }
     // The offer this just took up goes, so it cannot be taken twice.
     liveOffers.pop()?.dismiss();
     toast(outcome.message);
   } catch (err) {
-    toastError("Could not undo", err);
+    toastError(t("Could not undo"), err);
   }
 }
 
@@ -1838,7 +1832,7 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "F11" && HAS_WINDOW_CHROME) {
     event.preventDefault();
     void toggleFullscreen().catch((err) =>
-      toastError("Could not switch fullscreen", err),
+      toastError(t("Could not switch fullscreen"), err),
     );
     return;
   }
@@ -1882,18 +1876,21 @@ startTheme();
 // and a finger has no position until it is already pressing something.
 if (HAS_WINDOW_CHROME) startTitlebar();
 
-// The system's own back gesture, on a platform that has one. It walks the
-// webview's history, so the page has to keep an entry there to be asked at all
-// — see `src/back.ts`, which cannot live here because `history` is taken.
-startBack({
-  goUp,
-  // Whether there is another layer to come out of. Asked after `goUp` has
-  // taken one off, to decide whether to stay armed for the next press: at the
-  // launch screen with nothing open the answer is no, and the press after that
-  // closes the app rather than being swallowed.
-  canGoUp: () =>
-    isContextMenuOpen() || isModalOpen() || isEditing() || cursor > 0,
-});
+// Android's back button and edge swipe. `MainActivity.kt` calls this on every
+// press, and leaves the app when the answer is that nothing was left to leave.
+(window as { lazuliBack?: () => boolean }).lazuliBack = () => {
+  if (isContextMenuOpen() || isModalOpen()) {
+    goUp();
+    return true;
+  }
+  // Unlike Escape, not a layer of its own: the first press has already closed
+  // the keyboard, and the field is still focused with nothing to show for it.
+  const editing = isEditing();
+  (document.activeElement as HTMLElement | null)?.blur();
+  if (cursor === 0) return editing;
+  goUp();
+  return true;
+};
 
 // Your name and picture, for the round button in the corner. Not awaited: the
 // button draws the default figure until this lands, and then repaints itself.
