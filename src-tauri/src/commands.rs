@@ -13,12 +13,14 @@ use std::time::SystemTime;
 use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 
+use crate::app_dirs;
 use crate::atomic;
 use crate::authors;
 use crate::conflicts;
 use crate::dates;
 use crate::lang::say;
 use crate::library;
+use crate::locks::lock;
 use crate::model::{is_image, DateFormat, Project, ProjectMeta};
 use crate::paths::{folder_name_for, is_named_after, unique_path};
 use crate::store::{self, ProjectStore};
@@ -106,12 +108,7 @@ impl OpenProject {
 
 /// Close whatever project is open, if any, waiting for its watcher to stop.
 fn close_open(app: &AppHandle) {
-    let closing = app
-        .state::<AppState>()
-        .open
-        .lock()
-        .expect("project lock was poisoned")
-        .take();
+    let closing = lock(&app.state::<AppState>().open).take();
     // Outside the lock: `stop` blocks, and a rescan may be waiting on it.
     if let Some(open) = closing {
         open.close();
@@ -206,7 +203,7 @@ pub async fn create_project(
 
 fn open_at(app: &AppHandle, path: PathBuf) -> Result<Project> {
     let state = app.state::<AppState>();
-    let _one_at_a_time = state.opening.lock().expect("opening lock was poisoned");
+    let _one_at_a_time = lock(&state.opening);
 
     if !store::is_project(&path) {
         bail!(
@@ -262,16 +259,12 @@ fn open_at(app: &AppHandle, path: PathBuf) -> Result<Project> {
     // that another thread could see. The project being replaced then gets the
     // same orderly shutdown as a close — outside the lock, because `close`
     // waits for a watcher thread that may itself be waiting for the lock.
-    let replaced = state
-        .open
-        .lock()
-        .expect("project lock was poisoned")
-        .replace(OpenProject {
-            store,
-            snapshot: snapshot.clone(),
-            watcher,
-            undo: Vec::new(),
-        });
+    let replaced = lock(&state.open).replace(OpenProject {
+        store,
+        snapshot: snapshot.clone(),
+        watcher,
+        undo: Vec::new(),
+    });
     if let Some(open) = replaced {
         open.close();
     }
@@ -314,7 +307,7 @@ pub async fn rescan_now(app: AppHandle) -> CmdResult<()> {
 /// differs. Called by the watcher and after every write.
 pub fn rescan_and_emit(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let mut guard = state.open.lock().expect("project lock was poisoned");
+    let mut guard = lock(&state.open);
     let Some(open) = guard.as_mut() else {
         return;
     };
@@ -339,7 +332,7 @@ fn with_project<T>(
     action: impl FnOnce(&mut OpenProject) -> Result<T>,
 ) -> Result<T> {
     let outcome = {
-        let mut guard = state.open.lock().expect("project lock was poisoned");
+        let mut guard = lock(&state.open);
         let open = guard
             .as_mut()
             .ok_or_else(|| anyhow!("no project is open"))?;
@@ -959,7 +952,7 @@ fn read_listed(app: &AppHandle) -> Vec<ListedProject> {
         list_the_projects_folder(app);
     }
     let state = app.state::<AppState>();
-    let mut cache = state.listed.lock().expect("the listing cache was poisoned");
+    let mut cache = lock(&state.listed);
     // A folder that is no longer a project is skipped rather than dropped: the
     // file is the user's arrangement, and a disk that is not mounted this
     // morning is not a reason to rewrite it.
@@ -1138,10 +1131,7 @@ pub async fn trash_project(
 
     // Closing first so no rescan runs against a folder that is on its way out.
     // The watcher's own handle does not block the move.
-    if state
-        .open
-        .lock()
-        .expect("project lock was poisoned")
+    if lock(&state.open)
         .as_ref()
         .is_some_and(|open| open.store.root() == path)
     {
@@ -1220,7 +1210,7 @@ pub fn resolve_conflict(
 /// Everything sitting in a project's trash, newest first.
 #[tauri::command]
 pub fn trash_contents(state: State<AppState>) -> Vec<trashcan::TrashedItem> {
-    let open = state.open.lock().expect("project lock was poisoned");
+    let open = lock(&state.open);
     open.as_ref()
         .map(|open| trashcan::list(open.store.root()))
         .unwrap_or_default()
@@ -1358,7 +1348,7 @@ pub struct MyProfile {
 /// Where the user's own picture is kept, when they have one.
 fn avatar_path(app: &AppHandle) -> Option<PathBuf> {
     let name = read_settings(app).author_avatar?;
-    let path = app.path().app_config_dir().ok()?.join(name);
+    let path = app_dirs::config(app).ok()?.join(name);
     path.is_file().then_some(path)
 }
 
@@ -1426,10 +1416,7 @@ pub fn set_my_avatar(
 
 /// Make `bytes` the user's picture, named after `filename`'s extension.
 fn keep_avatar(app: &AppHandle, filename: &str, bytes: &[u8]) -> Result<()> {
-    let directory = app
-        .path()
-        .app_config_dir()
-        .context("finding the app's config folder")?;
+    let directory = app_dirs::config(app).context("finding the app's config folder")?;
     fs::create_dir_all(&directory)
         .with_context(|| format!("creating {}", directory.display()))?;
 
@@ -1457,7 +1444,7 @@ fn keep_avatar(app: &AppHandle, filename: &str, bytes: &[u8]) -> Result<()> {
 
 #[tauri::command]
 pub fn clear_my_avatar(app: AppHandle, state: State<AppState>) -> MyProfile {
-    let directory = app.path().app_config_dir();
+    let directory = app_dirs::config(&app);
     save_settings(&app, |settings| {
         if let (Some(name), Ok(directory)) = (settings.author_avatar.take(), directory) {
             let _ = fs::remove_file(directory.join(name));
@@ -1635,7 +1622,7 @@ fn republish(app: &AppHandle, state: &State<AppState>) {
 /// not "no identity yet", they are an identity this call cannot see, and a
 /// fresh one written over it made one person look like a crowd.
 fn author(app: &AppHandle) -> Option<(String, String)> {
-    let _held = SETTINGS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _held = lock(&SETTINGS);
     let mut settings = load_settings(app).ok()?;
     if let (Some(id), Some(name)) = (&settings.author_id, &settings.author_name) {
         return Some((id.clone(), name.clone()));
@@ -1698,10 +1685,7 @@ fn built_in_projects_dir(app: &AppHandle) -> PathBuf {
             return repo.join("projects");
         }
     }
-    let documents = app
-        .path()
-        .document_dir()
-        .unwrap_or_else(|_| PathBuf::from("."));
+    let documents = app_dirs::documents(app).unwrap_or_else(|_| PathBuf::from("."));
     shared_documents(&documents)
         .unwrap_or(documents)
         .join("Lazuli")
@@ -1734,9 +1718,7 @@ pub fn default_projects_dir(app: AppHandle) -> PathBuf {
 }
 
 fn config_dir(app: &AppHandle) -> Result<PathBuf> {
-    app.path()
-        .app_config_dir()
-        .map_err(|_| anyhow!("the app has no config folder"))
+    app_dirs::config(app).map_err(|_| anyhow!("the app has no config folder"))
 }
 
 /// Held across every read-modify-write of the settings.
@@ -1828,7 +1810,7 @@ fn read_settings(app: &AppHandle) -> Settings {
 /// change they make again, where a file written from nothing is everything
 /// else they had, gone.
 fn update_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> Result<()> {
-    let _held = SETTINGS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _held = lock(&SETTINGS);
     let mut settings = load_settings(app)?;
     change(&mut settings);
     write_settings(app, &settings)

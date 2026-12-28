@@ -4,6 +4,7 @@
 //! re-read from that folder; see [`store`] for the read path and [`watch`] for
 //! how external edits get noticed.
 
+pub mod app_dirs;
 pub mod atomic;
 pub mod authors;
 pub mod camera;
@@ -13,6 +14,7 @@ pub mod dates;
 pub mod keys;
 pub mod lang;
 pub mod library;
+pub mod locks;
 pub mod model;
 pub mod paths;
 pub mod store;

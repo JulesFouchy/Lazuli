@@ -7,6 +7,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 ## 0.5.1 — unreleased
 
 - **The note's placeholder goes away as soon as you type on a phone.** "What happened today?" could stay on screen behind the first word, until the keyboard had finished with it. It also shows in an empty note from the start now, where it was missing until you had typed something and erased it.
+- **One failure no longer stops every project from opening.** On a phone, an operation cut short while Lazuli was in the background could leave every project answering "Could not open that folder: … opening lock was poisoned" until the app was restarted.
 
 ## 0.5.0 — 2026-12-28
 

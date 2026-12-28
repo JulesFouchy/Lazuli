@@ -14,9 +14,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
+use crate::app_dirs;
 use crate::atomic;
+use crate::locks::lock;
 
 const LIBRARY_FILE: &str = "projects.json";
 
@@ -141,7 +143,7 @@ impl Library {
 }
 
 fn library_file(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_config_dir().ok().map(|dir| dir.join(LIBRARY_FILE))
+    app_dirs::config(app).ok().map(|dir| dir.join(LIBRARY_FILE))
 }
 
 /// Held across every read-change-write of the list.
@@ -199,9 +201,7 @@ pub fn read(app: &AppHandle) -> Library {
 
 /// Everything `recent.json` held.
 fn from_legacy(app: &AppHandle) -> Library {
-    let paths: Vec<PathBuf> = app
-        .path()
-        .app_config_dir()
+    let paths: Vec<PathBuf> = app_dirs::config(app)
         .ok()
         .map(|dir| dir.join(LEGACY_FILE))
         .and_then(|path| fs::read_to_string(path).ok())
@@ -229,7 +229,7 @@ fn write(app: &AppHandle, library: &Library) {
 /// so the caller still gets an answer, and is lost, which is a thing the user
 /// can do again — where writing it would lose every project they had listed.
 pub fn update<T>(app: &AppHandle, change: impl FnOnce(&mut Library) -> T) -> T {
-    let _held = LIBRARY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _held = lock(&LIBRARY);
     let Ok(mut library) = load(app).inspect_err(|err| {
         eprintln!("lazuli: project list not saved: {err:#}");
     }) else {
