@@ -127,11 +127,14 @@ export const myNameHere = () => invoke<string | null>("my_name_here");
  */
 export const unclaimedAuthors = () => invoke<string[]>("unclaimed_authors");
 
+/** Every author in the open project but you, by id, asked about before or not. */
+export const otherAuthors = () => invoke<string[]>("other_authors");
+
 /**
- * Say which of `offered` is you, or `null` for none of them.
+ * Say which author in the open project is you, or `null` for none of them.
  *
- * Choosing one adopts it whole, name and picture included; the rest are
- * remembered as somebody else and not asked about again.
+ * Choosing one adopts it whole, name and picture included. Everyone else in
+ * `offered` is remembered as somebody else and not asked about again.
  */
 export const claimAuthor = (me: string | null, offered: string[]) =>
   invoke<MyProfile>("claim_author", { me, offered });

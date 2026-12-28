@@ -220,6 +220,15 @@ const FRENCH = {
     "Vous êtes nouveau dans ce projet. La question ne sera plus posée pour ces personnes.",
   "This device now writes as {name}": "Cet appareil écrit maintenant sous le nom {name}",
   "Could not settle who you are": "Impossible d’enregistrer votre choix",
+  Someone: "Quelqu’un",
+  "One of these authors is also me…": "L’un de ces auteurs est aussi moi…",
+  "For when you write in this project from two devices and they show as two people.":
+    "Si vous écrivez dans ce projet depuis deux appareils et qu’ils apparaissent comme deux personnes.",
+  "Which of these is also you?": "Lequel est aussi vous ?",
+  "Are you {name}?": "Êtes-vous {name} ?",
+  "This device will write as {name} in every project, with their name and picture, and the entries you wrote from it will show as theirs. This cannot be undone.":
+    "Cet appareil écrira sous le nom {name} dans tous les projets, avec son nom et sa photo, et les entrées que vous avez écrites depuis cet appareil apparaîtront comme les siennes. C’est irréversible.",
+  "Yes, that is me": "Oui, c’est moi",
 
   // Settings
   Settings: "Paramètres",

@@ -4,6 +4,12 @@
 
 - we should also be able to use video instead of an image for an entry, and would call if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
 
+- web version
+
+- mcp, or at least a readme to explain the file/folder format so people can easily automate the creation of entries
+
+- button to clear from trash now
+
 - calendar view, with the image as the background of the calendar square
 
 - pouvoir recadrer une photo / choisir le mode de fit genre stretch, fit avec en background la photo blurée 
@@ -18,12 +24,6 @@
 - setup store to sell for 1€
 
 - move all my projects off of the repo, and sync them with drive
-
-- web version
-
-- mcp, or at least a readme to explain the file/folder format so people can easily automate the creation of entries
-
-- button to clear from trash now
 
 ## Import initial projects
 

@@ -4,17 +4,22 @@
 // into each project you write in, because whoever else opens that folder can
 // read the folder and nothing else of yours — see `authors.rs`.
 
-import type { MyProfile } from "./api";
+import type { MyProfile, Project } from "./api";
 import {
+  assetUrl,
+  claimAuthor,
   clearMyAvatar,
   myNameHere,
   myProfile,
+  otherAuthors,
   setMyAvatar,
   setMyName,
   setMyNameHere,
 } from "./api";
 import { t } from "./i18n";
-import { el, settled, toastError } from "./ui";
+import { plainText } from "./markdown";
+import { closeModal } from "./modal";
+import { el, settled, toast, toastError } from "./ui";
 
 /** What the last read said, so Settings paints without waiting for a call. */
 let known: MyProfile | null = null;
@@ -23,7 +28,7 @@ let known: MyProfile | null = null;
 let repaintSection: (() => void) | null = null;
 
 /** Take a fresh profile and repaint whatever is showing it. */
-export function adopt(profile: MyProfile): void {
+function adopt(profile: MyProfile): void {
   known = profile;
   repaintSection?.();
 }
@@ -54,11 +59,55 @@ export function authorAvatar(source: string | null, name: string): HTMLElement {
   return el("span", { class: "avatar avatar--tiny" }, avatarContents(source, name));
 }
 
+/** What an author is called in `project`. */
+function nameIn(project: Project, id: string): string {
+  const who = project.authors[id];
+  return who ? who.display_name ?? who.name : t("Someone");
+}
+
+/** Some of a project's authors, one row each, the whole row the button. */
+export function authorChoice(
+  project: Project,
+  ids: string[],
+  choose: (id: string) => void,
+): HTMLElement {
+  return el(
+    "div",
+    { class: "claim" },
+    ...ids.map((id) => {
+      const avatar = project.authors[id]?.avatar;
+      const picture = avatar ? assetUrl(project.root, "authors", id, avatar) : null;
+      const name = nameIn(project, id);
+      return el(
+        "button",
+        { class: "claim__row", onclick: () => choose(id) },
+        el("span", { class: "avatar" }, avatarContents(picture, name)),
+        el("span", { text: name }),
+      );
+    }),
+  );
+}
+
 /**
- * `projectName` is the project on screen, when there is one: the section then
- * also offers what you are called there alone.
+ * Close the dialog that asked, and make this device `me`, or nobody it was
+ * offered when `me` is null.
  */
-export function profileSection(projectName: string | null): HTMLElement {
+export function settleWhoYouAre(me: string | null, offered: string[]): void {
+  closeModal();
+  void claimAuthor(me, offered).then(
+    (profile) => {
+      adopt(profile);
+      if (me) toast(t("This device now writes as {name}", { name: profile.name }));
+    },
+    (err) => toastError(t("Could not settle who you are"), err),
+  );
+}
+
+/**
+ * `project` is the one on screen, when there is one: the section then also
+ * offers what you are called there alone, and who else there is you.
+ */
+export function profileSection(project: Project | null): HTMLElement {
   const picture = el("div", { class: "avatar avatar--large" });
   const remove = el("button", { class: "button button--ghost", text: t("Remove picture") });
 
@@ -171,8 +220,77 @@ export function profileSection(projectName: string | null): HTMLElement {
       text:
         t("Your name and picture are yours rather than any project's. They are copied into each project you write in, so whoever else opens it can see who wrote what — and a project only you write in shows neither."),
     }),
-    projectName === null ? null : nameHereField(projectName),
+    project && nameHereField(plainText(project.meta.name)),
+    project && alsoMeField(project),
   );
+}
+
+/**
+ * Saying that another of the project's authors is you, on another device.
+ *
+ * Opening a project asks this too, but only of a device that has not written
+ * there, and only once; see `askWhoYouAre`. Two devices that both wrote before
+ * their entries met were never asked, and this is where they are joined.
+ *
+ * Confirmed, unlike the rest of Settings: it changes who this device is in
+ * every project, and nothing in the app takes it back.
+ */
+function alsoMeField(project: Project): HTMLElement {
+  const field = el("div", { class: "field" });
+  // Until there is known to be somebody to choose.
+  field.hidden = true;
+
+  void otherAuthors()
+    .then((others) => {
+      field.hidden = others.length === 0;
+
+      const closed = () =>
+        field.replaceChildren(
+          el("button", {
+            class: "button",
+            text: t("One of these authors is also me…"),
+            onclick: choosing,
+          }),
+          el("p", {
+            class: "hint",
+            text: t("For when you write in this project from two devices and they show as two people."),
+          }),
+        );
+      const choosing = () =>
+        field.replaceChildren(
+          el("label", { text: t("Which of these is also you?") }),
+          authorChoice(project, others, confirming),
+          el(
+            "div",
+            { class: "row" },
+            el("button", { class: "button", text: t("Cancel"), onclick: closed }),
+          ),
+        );
+      const confirming = (id: string) => {
+        const name = nameIn(project, id);
+        field.replaceChildren(
+          el("label", { text: t("Are you {name}?", { name }) }),
+          el("p", {
+            class: "hint",
+            text: t("This device will write as {name} in every project, with their name and picture, and the entries you wrote from it will show as theirs. This cannot be undone.", { name }),
+          }),
+          el(
+            "div",
+            { class: "row" },
+            el("button", {
+              class: "button button--primary",
+              text: t("Yes, that is me"),
+              onclick: () => settleWhoYouAre(id, []),
+            }),
+            el("button", { class: "button", text: t("Cancel"), onclick: closed }),
+          ),
+        );
+      };
+      closed();
+    })
+    .catch(() => {});
+
+  return field;
 }
 
 /**

@@ -128,6 +128,20 @@ pub fn without_aliases(mut authors: HashMap<String, Profile>) -> HashMap<String,
     authors
 }
 
+/// The authors a project shows who are not `mine`, sorted.
+///
+/// Whatever `mine` is an alias of here is already this user, so it is not
+/// somebody else either.
+pub fn others(authors: HashMap<String, Profile>, mine: Option<&str>) -> Vec<String> {
+    let mine = mine.map(|id| canonical(&authors, id).to_owned());
+    let mut others: Vec<String> = without_aliases(authors)
+        .into_keys()
+        .filter(|id| Some(id) != mine.as_ref())
+        .collect();
+    others.sort();
+    others
+}
+
 /// Say, in `root`, that the author `old` is the same person as `new`.
 ///
 /// Only ever touches `old`'s own record, which is the claiming user's to write,
@@ -419,6 +433,21 @@ mod tests {
         let shown = without_aliases(all);
         assert_eq!(shown.len(), 1, "one person, however many ids");
         assert!(shown.contains_key("author-1"));
+    }
+
+    #[test]
+    fn two_devices_that_both_wrote_can_still_be_told_they_are_one_person() {
+        let dir = TempDir::new("authors-others");
+        publish(&dir.0, "laptop", "Jules", None);
+        publish(&dir.0, "phone", "Jules", None);
+        publish(&dir.0, "alice", "Alice", None);
+        assert_eq!(others(read_all(&dir.0), Some("laptop")), ["alice", "phone"]);
+        assert_eq!(others(read_all(&dir.0), None).len(), 3);
+
+        // The laptop claims the phone's id: neither device is offered itself.
+        mark_same_as(&dir.0, "laptop", "phone");
+        assert_eq!(others(read_all(&dir.0), Some("phone")), ["alice"]);
+        assert_eq!(others(read_all(&dir.0), Some("laptop")), ["alice"]);
     }
 
     #[test]

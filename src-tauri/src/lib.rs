@@ -113,6 +113,7 @@ pub fn run() {
             commands::set_my_name_here,
             commands::my_name_here,
             commands::unclaimed_authors,
+            commands::other_authors,
             commands::claim_author,
             lang::set_language,
         ])

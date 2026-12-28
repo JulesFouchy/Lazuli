@@ -14,7 +14,6 @@ import type {
 import {
   addProject,
   assetUrl,
-  claimAuthor,
   defaultProjectsDir,
   forgetProject,
   journalToday,
@@ -74,10 +73,7 @@ import {
   HAS_WINDOW_CHROME,
   PROJECTS_LIVE_ANYWHERE,
 } from "./platform";
-import {
-  adopt as adoptProfile,
-  avatarContents,
-} from "./profile";
+import { authorChoice, settleWhoYouAre } from "./profile";
 import { openNewProjectDialog } from "./project-setup";
 import { openSettingsDialog } from "./settings";
 import { startTheme } from "./theme";
@@ -783,7 +779,8 @@ function settleConflict(entry: Entry, version: number): void {
  * Nothing carries who you are from one device to the next — there is no
  * account — so a laptop and a phone would otherwise be two people, and a
  * journal kept by one person would start showing names. Asked once: whatever
- * is answered, the authors offered are never offered again.
+ * is answered, the authors offered are never offered here again; Settings is
+ * where the answer can be changed.
  *
  * Not over another dialog. Opening a project can put a viewer or an editor back
  * on screen, and this can wait for the next time the project is opened.
@@ -799,30 +796,6 @@ async function askWhoYouAre(project: Project): Promise<void> {
     return;
   }
 
-  const answer = (me: string | null) => {
-    closeModal();
-    void claimAuthor(me, offered).then(
-      (profile) => {
-        adoptProfile(profile);
-        if (me) toast(t("This device now writes as {name}", { name: profile.name }));
-      },
-      (err) => toastError(t("Could not settle who you are"), err),
-    );
-  };
-
-  const rows = offered.map((id) => {
-    const who = project.authors[id];
-    const name = who ? who.display_name ?? who.name : "Someone";
-    const picture =
-      who?.avatar ? assetUrl(project.root, "authors", id, who.avatar) : null;
-    return el(
-      "button",
-      { class: "claim__row", onclick: () => answer(id) },
-      el("span", { class: "avatar" }, avatarContents(picture, name)),
-      el("span", { text: name }),
-    );
-  });
-
   openModal({
     title: t("Which of these is you?"),
     body: el(
@@ -833,7 +806,7 @@ async function askWhoYouAre(project: Project): Promise<void> {
         text:
           t("This project has entries by people this device does not know yet. If one of them is you, writing from another device, choose it: this device then writes as them, with their name and picture, and your entries stay under one name."),
       }),
-      el("div", { class: "claim" }, ...rows),
+      authorChoice(project, offered, (id) => settleWhoYouAre(id, offered)),
     ),
     foot: el(
       "div",
@@ -842,7 +815,7 @@ async function askWhoYouAre(project: Project): Promise<void> {
         class: "button",
         text: t("None of these"),
         title: t("You are new to this project. You will not be asked about these people again."),
-        onclick: () => answer(null),
+        onclick: () => settleWhoYouAre(null, offered),
       }),
     ),
   });
@@ -1261,7 +1234,7 @@ function showModal(modal: Modal): void {
       openNewProjectDialog(projectCreated);
       break;
     case "settings":
-      openSettingsDialog(project ? plainText(project.meta.name) : null);
+      openSettingsDialog(project);
       break;
     case "trash":
       if (project) openTrashDialog(project.root);

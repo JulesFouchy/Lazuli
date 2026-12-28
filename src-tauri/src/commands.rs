@@ -1501,7 +1501,20 @@ pub fn unclaimed_authors(app: AppHandle, state: State<AppState>) -> Vec<String> 
     unclaimed
 }
 
-/// Settle who this device is, from the authors [`unclaimed_authors`] offered.
+/// Every author in the open project but this user, for Settings to offer.
+///
+/// What [`unclaimed_authors`] leaves out is exactly what this is for: a device
+/// that had already written here when the other one's entries arrived was never
+/// asked, and one that answered "none of these" is not asked again.
+#[tauri::command]
+pub fn other_authors(app: AppHandle, state: State<AppState>) -> CmdResult<Vec<String>> {
+    let root = with_project(&app, &state, |open| Ok(root_of(open)))?;
+    let mine = read_settings(&app).author_id;
+    Ok(authors::others(authors::read_all(&root), mine.as_deref()))
+}
+
+/// Settle who this device is, from the authors [`unclaimed_authors`] or
+/// [`other_authors`] offered.
 ///
 /// `me` is the one chosen, or `None` for "none of these"; every other id in
 /// `offered` is remembered as not this user, so they are not asked about again.
@@ -1540,6 +1553,8 @@ pub fn claim_author(
         if let (Some(id), Some(profile)) = (&me, &claimed) {
             settings.author_id = Some(id.clone());
             settings.author_name = Some(profile.name.clone());
+            // They may have said "none of these" about it before.
+            settings.not_me.retain(|other| other != id);
         }
     })?;
 
