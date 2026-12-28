@@ -227,7 +227,10 @@ export function markdownInput(
     // `textContent` rather than `innerText`: the field is one `pre-wrap` box
     // with only inline markup in it, so the two agree about the text and only
     // `textContent` agrees about the newlines.
-    source = node.textContent ?? "";
+    const text = node.textContent ?? "";
+    // The end of a composition has usually been read already, letter by letter.
+    if (text === source) return;
+    source = text;
     showPlaceholder(source);
     options.onInput?.(source);
   };
@@ -250,8 +253,10 @@ export function markdownInput(
   node.addEventListener("input", () => {
     if (composing) {
       // An Android keyboard composes every word, so waiting for the end of it
-      // would leave the placeholder under the first word of the note.
-      showPlaceholder(node.textContent ?? "");
+      // would leave the placeholder under the first word of the note, and a
+      // form's button greyed out until something ended the word. Read, but not
+      // painted: replacing the nodes would break the composition.
+      read();
       return;
     }
     const was = { source, caret: caretOffset(node) };
@@ -307,6 +312,10 @@ export function markdownInput(
       return;
     }
 
+    // An Enter that only accepts what an IME proposes is not one for the form.
+    // 229 rather than `isComposing`, which is also true of an Android
+    // keyboard's real Enter in the middle of a word.
+    if (event.keyCode === 229) return;
     options.onKeydown?.(event);
   });
 
