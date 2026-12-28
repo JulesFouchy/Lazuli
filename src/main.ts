@@ -1258,7 +1258,7 @@ function showModal(modal: Modal): void {
       openNewProjectDialog(projectCreated);
       break;
     case "settings":
-      openSettingsDialog(project);
+      openSettingsDialog(project, () => openHere({ kind: "cover" }));
       break;
   }
 }
@@ -1277,13 +1277,15 @@ onModalDismissed(() => {
   // without doing the work of leaving — including putting the page back on the
   // entry the viewer ended on.
   const underneath = history[cursor - 1];
-  if (
-    underneath &&
-    underneath.modal === null &&
-    (underneath.project === here().project ||
-      // The cover picker opened from a row of the launch screen.
-      (here().modal?.kind === "cover" && underneath.project === null))
-  ) {
+  const sameProject = underneath?.project === here().project;
+  // The cover picker is also opened from Settings, and from a row of the launch
+  // screen, and closes back onto either.
+  const fromElsewhere =
+    here().modal?.kind === "cover" &&
+    (sameProject
+      ? underneath?.modal?.kind === "settings"
+      : underneath?.project === null && underneath.modal === null);
+  if ((sameProject && underneath?.modal === null) || fromElsewhere) {
     stepTo(cursor - 1);
   } else {
     // Arrived here some other way; the place underneath is not on the stack.

@@ -1,7 +1,9 @@
 // The Settings dialog: how the app looks, its language, and who you are.
 
 import type { Project } from "./api";
-import { languageChoice,setLanguage, t, type LanguageChoice } from "./i18n";
+import { setProjectName, showSmall } from "./api";
+import { languageChoice, setLanguage, t, type LanguageChoice } from "./i18n";
+import { MARKDOWN_HINT_INLINE, markdownInput } from "./md-input";
 import { openModal } from "./modal";
 import { profileSection } from "./profile";
 import {
@@ -24,7 +26,7 @@ import {
   type ThemeChoice,
   type Well,
 } from "./theme";
-import { el } from "./ui";
+import { el, settled, toastError } from "./ui";
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: "system", label: t("Auto") },
@@ -40,14 +42,18 @@ const LANGUAGES: { value: LanguageChoice; label: string }[] = [
 ];
 
 /**
- * `project` is the one on screen, when there is one; see `profileSection`.
+ * `project` is the one on screen, when there is one: its own fields come first,
+ * and see `profileSection`. `changeCover` opens the cover picker.
  *
  * There is no Save and no Cancel: every control applies as it is touched, and
  * the page behind the dialog is the preview. A setting you can see the effect
  * of does not need to be confirmed, and an accent chosen against a swatch
  * rather than against the app is chosen blind.
  */
-export function openSettingsDialog(project: Project | null): void {
+export function openSettingsDialog(
+  project: Project | null,
+  changeCover: () => void,
+): void {
   const body = el("div", { class: "modal__body-inner" });
 
   const themeRow = el("div", { class: "segmented" });
@@ -188,6 +194,9 @@ export function openSettingsDialog(project: Project | null): void {
   paint();
   const stop = onAppearanceChange(paint);
 
+  const name = project && nameField(project);
+  if (project && name) body.append(name.node, coverField(project, changeCover));
+
   body.append(
     el(
       "div",
@@ -224,7 +233,96 @@ export function openSettingsDialog(project: Project | null): void {
     profileSection(project),
   );
 
-  openModal({ title: t("Settings"), body, onClose: stop });
+  openModal({
+    title: t("Settings"),
+    body,
+    onClose: () => {
+      stop();
+      // Closing with the caret still in the field keeps what was typed,
+      // whether or not the browser sends a blur to a field taken off the page.
+      name?.save();
+    },
+  });
+}
+
+/** The project's name, saved on blur and on Enter as it is in the banner. */
+function nameField(project: Project): { node: HTMLElement; save: () => void } {
+  let saved = project.meta.name;
+  const about = `rename:${project.root}`;
+
+  const save = () => {
+    const name = input.value().trim();
+    if (!name) {
+      input.setValue(saved);
+      return;
+    }
+    if (name === saved) return;
+    const was = saved;
+    saved = name;
+    void setProjectName(name, was).then(
+      () => settled(about),
+      (err) => {
+        saved = was;
+        toastError(t("Could not rename the project"), err, about);
+      },
+    );
+  };
+  const input = markdownInput({
+    class: "input",
+    singleLine: true,
+    placeholder: t("Project name"),
+    onBlur: save,
+    onKeydown: (event) => {
+      if (event.key === "Enter") input.node.blur();
+    },
+  });
+  input.setValue(saved);
+
+  return {
+    node: el(
+      "div",
+      { class: "field" },
+      el("label", { text: t("Project name") }),
+      input.node,
+      el("p", { class: "hint", text: MARKDOWN_HINT_INLINE }),
+    ),
+    save,
+  };
+}
+
+/** The project's cover, which is itself the button that changes it. */
+function coverField(project: Project, changeCover: () => void): HTMLElement {
+  const { cover } = project.meta;
+  return el(
+    "div",
+    { class: "field" },
+    el("label", { text: t("Cover image") }),
+    cover
+      ? el(
+          "button",
+          {
+            class: "settings__cover",
+            title: t("Change cover"),
+            "aria-label": t("Change cover"),
+            onclick: changeCover,
+          },
+          showSmall(
+            el("img", { alt: "", decoding: "async" }) as HTMLImageElement,
+            project.root,
+            "cover",
+            cover,
+          ),
+        )
+      : el(
+          "div",
+          { class: "row" },
+          el("button", {
+            class: "button",
+            text: t("Choose a picture"),
+            onclick: changeCover,
+          }),
+        ),
+  );
 }
 
 /**
