@@ -10,7 +10,7 @@
 //! - **A shared project lost the file for everyone.** A delete that leaves the
 //!   folder is a delete nobody else can take back, and the undo only worked on
 //!   the machine that did it. Moving into the project makes the deletion a
-//!   change like any other: it syncs, and it can be undone from any device.
+//!   change like any other: it syncs, and it can be taken back from any device.
 //! - **The move could fail.** The shell refuses a folder another process holds
 //!   open, which is why the old path retried for two seconds. A rename within
 //!   one directory does not care.
@@ -31,14 +31,13 @@
 //! ```
 
 use anyhow::{anyhow, bail, Context, Result};
-use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
+use chrono::{DateTime, FixedOffset, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::atomic;
-use crate::model::is_image;
 use crate::paths::unique_path;
 
 /// The trash folder's name, inside a project or inside the projects directory.
@@ -87,78 +86,12 @@ pub struct Marker {
     pub rest: BTreeMap<String, serde_yaml::Value>,
 }
 
-/// One thing in the trash, as the UI lists it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// One thing in the trash.
+#[derive(Debug, Clone, PartialEq)]
 pub struct TrashedItem {
     /// The deletion folder's name, and the handle for restoring or purging it.
     pub id: String,
     pub marker: Marker,
-    /// False once the payload has been purged, when only the record remains.
-    pub restorable: bool,
-    /// What it is, in terms a person can recognise.
-    pub what: What,
-    /// The picture to show it by: a deleted image itself, or a deleted entry's
-    /// chosen one. Relative to the root the trash is in, with forward slashes.
-    pub picture: Option<String>,
-}
-
-/// What a deletion holds, named the way the user would name it.
-///
-/// An entry's folder is a UUID, which says nothing to anyone, so an entry is
-/// described by the day and the sentence it held instead. The date travels as
-/// the day itself rather than as text: the UI decides whether a project reads
-/// in dates or in day numbers, and the trash should agree with the timeline it
-/// was deleted from.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-pub enum What {
-    Entry {
-        date: NaiveDate,
-        text: String,
-    },
-    /// An image, or a whole project folder.
-    File {
-        name: String,
-    },
-}
-
-/// How much of an entry's sentence the trash shows before cutting it.
-const LABEL_CHARS: usize = 60;
-
-/// Describe a deletion's payload, falling back to its filename.
-fn describe(payload: &Path) -> What {
-    let name = payload
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("Something")
-        .to_owned();
-
-    let entry_file = payload.join(crate::store::ENTRY_FILE);
-    let Ok((frontmatter, text)) = crate::store::read_entry_file(&entry_file) else {
-        return What::File { name };
-    };
-
-    let mut text: String = text.chars().take(LABEL_CHARS).collect();
-    if text.chars().count() == LABEL_CHARS {
-        text.push('…');
-    }
-    What::Entry {
-        date: frontmatter.journal_date(),
-        text,
-    }
-}
-
-/// The picture a payload is recognised by, as a path within it: empty when the
-/// payload is itself the picture.
-fn picture_in(payload: &Path) -> Option<PathBuf> {
-    if payload.is_file() {
-        let name = payload.file_name()?.to_str()?;
-        return is_image(name).then(PathBuf::new);
-    }
-    let entry_file = payload.join(crate::store::ENTRY_FILE);
-    let (frontmatter, _) = crate::store::read_entry_file(&entry_file).ok()?;
-    let image = PathBuf::from(frontmatter.image?);
-    payload.join(&image).is_file().then_some(image)
 }
 
 /// Move `path` into `root`'s trash, returning the deletion's id.
@@ -261,50 +194,20 @@ pub fn restore(root: &Path, id: &str) -> Result<String> {
         .to_owned())
 }
 
-/// Everything in `root`'s trash, most recently deleted first.
+/// Everything in `root`'s trash, in no particular order.
 pub fn list(root: &Path) -> Vec<TrashedItem> {
     let Ok(entries) = fs::read_dir(root.join(TRASH_DIR)) else {
         return Vec::new();
     };
-    let mut items: Vec<_> = entries
+    entries
         .filter_map(|entry| entry.ok())
         .filter(|entry| entry.path().is_dir())
         .filter_map(|entry| {
             let id = entry.file_name().to_str()?.to_owned();
             let marker = read_marker(&entry.path()).ok()?;
-            let restorable = !marker.purged;
-            // A purged deletion has no payload left to describe, so its own
-            // record is all there is to go on.
-            let payload = payload_of(&entry.path()).ok();
-            let picture = payload.as_ref().and_then(|payload| {
-                let within = picture_in(payload)?;
-                // `components` drops the trailing slash joining nothing leaves.
-                let picture: PathBuf = payload.join(within).components().collect();
-                let relative = picture.strip_prefix(root).ok()?;
-                Some(relative.to_str()?.replace('\\', "/"))
-            });
-            let what = payload.map_or_else(
-                || What::File {
-                    name: marker
-                        .path
-                        .rsplit('/')
-                        .next()
-                        .unwrap_or(&marker.path)
-                        .to_owned(),
-                },
-                |payload| describe(&payload),
-            );
-            Some(TrashedItem {
-                id,
-                marker,
-                restorable,
-                what,
-                picture,
-            })
+            Some(TrashedItem { id, marker })
         })
-        .collect();
-    items.sort_by_key(|item| std::cmp::Reverse(item.marker.deleted));
-    items
+        .collect()
 }
 
 /// Hand the payload of anything older than [`RETENTION_DAYS`] on, keeping its
@@ -564,7 +467,6 @@ mod tests {
         let items = list(&dir.0);
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].marker.path, "entries/an-entry/photo.jpg");
-        assert!(items[0].restorable);
     }
 
     #[test]
@@ -582,7 +484,7 @@ mod tests {
         let (dir, entry) = project("trash-keep");
         put(&dir.0, &entry.join("photo.jpg"), None).expect("should trash");
         assert_eq!(purge_expired(&dir.0), 0);
-        assert!(list(&dir.0)[0].restorable);
+        assert!(!list(&dir.0)[0].marker.purged);
     }
 
     #[test]
@@ -601,7 +503,7 @@ mod tests {
 
         let items = list(&dir.0);
         assert_eq!(items.len(), 1, "the record must outlive the payload");
-        assert!(!items[0].restorable);
+        assert!(items[0].marker.purged);
         assert!(restore(&dir.0, &id).is_err());
     }
 
@@ -644,76 +546,6 @@ mod tests {
         restore(&moved, &id).expect("should restore at the new path");
         assert!(moved.join("entries/an-entry/photo.jpg").exists());
         let _ = fs::rename(&moved, &dir.0);
-    }
-
-    #[test]
-    fn a_deleted_entry_is_described_by_its_day_and_its_sentence() {
-        // Its folder is a UUID, which tells the user nothing about what they
-        // are being offered back.
-        let dir = TempDir::new("trash-label");
-        let entry = dir.0.join("entries").join("aaaa-bbbb");
-        fs::create_dir_all(&entry).expect("should create");
-        fs::write(
-            entry.join("entry.md"),
-            "---\ndate: 2026-09-20\ncreated: 2026-09-20T10:00:00+02:00\nimage: null\n---\n\nThe day the roof went on.\n",
-        )
-        .expect("should write");
-
-        put(&dir.0, &entry, None).expect("should trash");
-        match &list(&dir.0)[0].what {
-            What::Entry { date, text } => {
-                assert_eq!(date.to_string(), "2026-09-20");
-                assert_eq!(text, "The day the roof went on.");
-            }
-            other => panic!("expected an entry, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn a_deleted_image_is_described_by_its_filename() {
-        let (dir, entry) = project("trash-label-image");
-        put(&dir.0, &entry.join("photo.jpg"), None).expect("should trash");
-        assert_eq!(
-            list(&dir.0)[0].what,
-            What::File {
-                name: "photo.jpg".into()
-            }
-        );
-    }
-
-    #[test]
-    fn a_deleted_image_is_its_own_picture() {
-        let (dir, entry) = project("trash-picture");
-        let id = put(&dir.0, &entry.join("photo.jpg"), None).expect("should trash");
-        let picture = list(&dir.0)[0].picture.clone();
-        assert_eq!(picture, Some(format!(".lazuli-trash/{id}/photo.jpg")));
-    }
-
-    #[test]
-    fn a_deleted_entry_is_shown_by_its_chosen_picture() {
-        let entry_with = |image: &str| {
-            let (dir, entry) = project("trash-entry-picture");
-            fs::write(
-                entry.join("entry.md"),
-                format!("---\ncreated: 2026-09-20T10:00:00+02:00\nimage: {image}\n---\n\nHi.\n"),
-            )
-            .expect("should write");
-            let id = put(&dir.0, &entry, None).expect("should trash");
-            (list(&dir.0)[0].picture.clone(), id)
-        };
-        let (chosen, id) = entry_with("photo.jpg");
-        assert_eq!(chosen, Some(format!(".lazuli-trash/{id}/an-entry/photo.jpg")));
-        assert_eq!(entry_with("null").0, None);
-        assert_eq!(entry_with("gone.jpg").0, None);
-    }
-
-    #[test]
-    fn a_deleted_note_has_no_picture() {
-        // What settling a conflict leaves: an `entry.md` on its own.
-        let (dir, entry) = project("trash-note");
-        fs::write(entry.join("entry.md"), "text").expect("should write");
-        put(&dir.0, &entry.join("entry.md"), None).expect("should trash");
-        assert_eq!(list(&dir.0)[0].picture, None);
     }
 
     #[test]

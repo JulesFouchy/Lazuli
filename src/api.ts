@@ -360,50 +360,6 @@ export const trashEntry = (id: string) => invoke<void>("trash_entry", { id });
 export const undoDelete = () => invoke<UndoOutcome | null>("undo_delete");
 
 /**
- * What a deleted thing is, named the way the user would name it.
- *
- * An entry's folder is a UUID and says nothing, so an entry carries the day and
- * the sentence instead. The date arrives as the day itself, so the trash can
- * show it the way the project reads its dates.
- */
-export type TrashedWhat =
-  | { kind: "entry"; date: string; text: string }
-  | { kind: "file"; name: string };
-
-/** One thing in a project's `.lazuli-trash/`. */
-export type TrashedItem = {
-  /** The deletion's id, which is what puts it back. */
-  id: string;
-  what: TrashedWhat;
-  marker: {
-    /** Where it was, relative to the project folder. */
-    path: string;
-    /** When it was deleted, RFC 3339 with the offset it was deleted in. */
-    deleted: string;
-    /** Which author deleted it, once a project has more than one. */
-    by: string | null;
-    /** True once the contents have gone on to the system Recycle Bin. */
-    purged: boolean;
-  };
-  /** False once only the record is left and there is nothing to put back. */
-  restorable: boolean;
-  /** The picture to show it by, relative to the project folder, if it has one. */
-  picture: string | null;
-};
-
-/** Everything in the open project's trash, most recently deleted first. */
-export const trashContents = () => invoke<TrashedItem[]>("trash_contents");
-
-/**
- * Put one thing back from the trash, rather than from the undo stack.
- *
- * The undo stack only holds what this session did; this reaches anything still
- * in the folder, including a deletion that arrived from another machine.
- */
-export const restoreTrashed = (id: string) =>
-  invoke<string>("restore_trashed", { id });
-
-/**
  * Mirror the theme choice into the Rust settings file.
  *
  * The page's own copy is in `localStorage`, which is the one that matters for

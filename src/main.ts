@@ -77,7 +77,6 @@ import { authorChoice, settleWhoYouAre } from "./profile";
 import { openNewProjectDialog } from "./project-setup";
 import { openSettingsDialog } from "./settings";
 import { startTheme } from "./theme";
-import { openTrashDialog } from "./trash-view";
 import { displayedEntries, renderTimeline } from "./timeline";
 import { storageGranted, storageRequest } from "./storage-access";
 import { startTitlebar } from "./titlebar";
@@ -476,7 +475,6 @@ function banner(project: Project): HTMLElement {
           // The banner beneath opens the cover picker.
           onclick: (event: Event) => event.stopPropagation(),
         },
-        iconButton("trash", t("Trash"), () => openHere({ kind: "trash" })),
         iconButton("settings", t("Settings"), () =>
           openHere({ kind: "settings" }),
         ),
@@ -898,8 +896,7 @@ type Modal =
   | { kind: "view"; id: string }
   | { kind: "cover" }
   | { kind: "new-project" }
-  | { kind: "settings" }
-  | { kind: "trash" };
+  | { kind: "settings" };
 
 interface Place {
   /** Project folder, or null for the launch screen. */
@@ -954,12 +951,7 @@ function isPlace(value: unknown): value is Place {
   if (!modal || typeof modal !== "object") return false;
   const { kind, id } = modal as Record<string, unknown>;
   if (kind === "entry" || kind === "view") return typeof id === "string";
-  return (
-    kind === "cover" ||
-    kind === "new-project" ||
-    kind === "settings" ||
-    kind === "trash"
-  );
+  return kind === "cover" || kind === "new-project" || kind === "settings";
 }
 
 /**
@@ -1235,9 +1227,6 @@ function showModal(modal: Modal): void {
       break;
     case "settings":
       openSettingsDialog(project);
-      break;
-    case "trash":
-      if (project) openTrashDialog(project.root);
       break;
   }
 }

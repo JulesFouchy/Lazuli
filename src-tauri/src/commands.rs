@@ -50,9 +50,8 @@ type CmdResult<T> = std::result::Result<T, CmdError>;
 struct Trashed {
     /// The deletion's id in the project's own trash folder.
     ///
-    /// An id rather than a path because the file is still in the project: this
-    /// session's stack is only a shortcut to the most recent deletions, and the
-    /// trash view can reach the same ones from any device.
+    /// An id rather than a path because the file is still in the project, where
+    /// deletions older than this session can only be taken back by hand.
     id: String,
     /// What it was, so the toast can say what came back.
     what: Deleted,
@@ -1205,26 +1204,6 @@ pub fn resolve_conflict(
         )
     })?;
     Ok(())
-}
-
-/// Everything sitting in a project's trash, newest first.
-#[tauri::command]
-pub fn trash_contents(state: State<AppState>) -> Vec<trashcan::TrashedItem> {
-    let open = lock(&state.open);
-    open.as_ref()
-        .map(|open| trashcan::list(open.store.root()))
-        .unwrap_or_default()
-}
-
-/// Put one thing back from the trash view, rather than from the undo stack.
-///
-/// The undo stack only holds what this session did; this reaches anything in
-/// the folder, including a deletion that arrived from another device.
-#[tauri::command]
-pub fn restore_trashed(app: AppHandle, state: State<AppState>, id: String) -> CmdResult<String> {
-    Ok(with_project(&app, &state, |open| {
-        trashcan::restore(&root_of(open), &id)
-    })?)
 }
 
 const SETTINGS_FILE: &str = "settings.json";

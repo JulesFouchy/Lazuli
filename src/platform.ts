@@ -75,12 +75,6 @@ export const HAS_RAW_IPC = platform !== "android";
 export const HAS_MOUSE_HISTORY = !MOBILE;
 
 /**
- * Somewhere for what leaves the trash after its thirty days to go. A phone has
- * no Recycle Bin; see `trashcan::hand_on`.
- */
-export const HAS_RECYCLE_BIN = !MOBILE;
-
-/**
  * Whether the thing pointing at the page right now is a finger.
  *
  * Asked each time rather than answered once: a laptop can have both a

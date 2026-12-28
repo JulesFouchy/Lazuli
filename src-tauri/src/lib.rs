@@ -88,8 +88,6 @@ pub fn run() {
             commands::trash_project,
             commands::restore_project,
             commands::resolve_conflict,
-            commands::trash_contents,
-            commands::restore_trashed,
             commands::my_profile,
             commands::set_my_name,
             commands::set_my_avatar,

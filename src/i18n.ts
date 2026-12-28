@@ -114,8 +114,8 @@ const FRENCH = {
   "Two copies of this entry arrived. Keep one.":
     "Cette entrée est arrivée en deux exemplaires. Gardez-en un.",
   "Keep this one": "Garder celle-ci",
-  "The one you do not keep goes to the project's trash, not away.":
-    "Celle que vous ne gardez pas va dans la corbeille du projet, elle n’est pas perdue.",
+  "The one you do not keep stays in the project's .lazuli-trash folder for thirty days.":
+    "Celle que vous ne gardez pas reste trente jours dans le dossier .lazuli-trash du projet.",
   "that version": "cette version",
   "Kept {version}": "Version gardée : {version}",
   "Could not settle that entry": "Impossible de régler cette entrée",
@@ -173,28 +173,6 @@ const FRENCH = {
     "La caméra est déjà utilisée par une autre application.",
   "The camera could not be started: {error}":
     "La caméra n’a pas pu démarrer : {error}",
-
-  // The trash
-  Trash: "Corbeille",
-  "Reading…": "Lecture…",
-  "Could not read the trash": "Impossible de lire la corbeille",
-  "Nothing deleted. What you delete waits here for thirty days.":
-    "Rien de supprimé. Ce que vous supprimez attend ici trente jours.",
-  "Deleted things wait here for thirty days, then go to the Recycle Bin. The folder is in your project, so you can also dig through it yourself.":
-    "Ce que vous supprimez attend ici trente jours, puis va dans la corbeille du système. Le dossier est dans votre projet : vous pouvez aussi y fouiller vous-même.",
-  "Deleted things wait here for thirty days, then are gone for good. The folder is in your project, so you can also dig through it yourself.":
-    "Ce que vous supprimez attend ici trente jours, puis disparaît pour de bon. Le dossier est dans votre projet : vous pouvez aussi y fouiller vous-même.",
-  "Put back": "Remettre",
-  "In the Recycle Bin": "Dans la corbeille du système",
-  "Gone for good": "Disparu pour de bon",
-  "Could not put it back": "Impossible de le remettre",
-  "Deleted today": "Supprimé aujourd’hui",
-  "Deleted yesterday": "Supprimé hier",
-  "Deleted {days} days ago": "Supprimé il y a {days} jours",
-  "going to the Recycle Bin": "part dans la corbeille du système",
-  "about to go for good": "sur le point de disparaître",
-  "1 day left": "encore 1 jour",
-  "{days} days left": "encore {days} jours",
 
   // You, and everybody else
   "Your name and picture": "Votre nom et votre photo",
