@@ -104,8 +104,8 @@ const FRENCH = {
   "Who wrote this": "Qui a écrit ceci",
   "No note": "Pas de note",
   "Entry illustration": "Image de l’entrée",
-  "{date} — click to switch every date":
-    "{date} — cliquer pour changer toutes les dates",
+  "{date} — click to switch how dates are displayed":
+    "{date} — cliquer pour changer l’affichage des dates",
   "Could not save the date format": "Impossible d’enregistrer le format de date",
   "Could not add an entry": "Impossible d’ajouter une entrée",
 

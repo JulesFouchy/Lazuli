@@ -343,7 +343,7 @@ export function dateToggle(
 ): HTMLElement {
   return el("button", {
     class: "date-toggle",
-    title: t("{date} — click to switch every date", {
+    title: t("{date} — click to switch how dates are displayed", {
       date: formatDateAlternate(entry.journal_date, entry.day_number),
     }),
     text: formatDate(entry.journal_date, entry.day_number),
