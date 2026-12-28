@@ -193,12 +193,11 @@ pub async fn create_project(
     parent: PathBuf,
     folder: String,
     name: String,
-    start_date: NaiveDate,
     tab: usize,
 ) -> CmdResult<Project> {
     let path = parent.join(folder_name_for(&folder));
     Ok(off_thread(move || {
-        store::create_project(&path, &name, start_date)?;
+        store::create_project(&path, &name)?;
         remember_projects_dir(&app, &path);
         let project = open_at(&app, path.clone())?;
         library::update(&app, |library| {
@@ -497,21 +496,6 @@ pub fn set_sort_order(
         let root = root_of(open);
         let mut meta = store::read_meta(&root)?;
         meta.sort_order = order;
-        store::write_meta(&root, &meta)
-    })?;
-    Ok(())
-}
-
-#[tauri::command]
-pub fn set_start_date(
-    app: AppHandle,
-    state: State<AppState>,
-    start_date: NaiveDate,
-) -> CmdResult<()> {
-    with_project(&app, &state, |open| {
-        let root = root_of(open);
-        let mut meta = store::read_meta(&root)?;
-        meta.start_date = start_date;
         store::write_meta(&root, &meta)
     })?;
     Ok(())
@@ -920,11 +904,6 @@ pub fn startup_project() -> Option<PathBuf> {
         .filter(|arg| !arg.starts_with('-'))
         .map(PathBuf::from)
         .find(|path| store::is_project(path))
-}
-
-#[tauri::command]
-pub fn journal_today() -> NaiveDate {
-    dates::today()
 }
 
 /// Every project the app knows about, in the tabs the user filed them under.

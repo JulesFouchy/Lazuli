@@ -1,30 +1,18 @@
-// Creating a project, and changing its start date afterwards.
-//
-// Both dialogs are about the same two facts — what the project is called and
-// which day is Day 1 — so they live together and word them the same way.
+// Creating a project.
 
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
 import type { Project } from "./api";
-import {
-  createProject,
-  defaultProjectsDir,
-  journalToday,
-  newProjectTarget,
-  setStartDate,
-} from "./api";
+import { createProject, defaultProjectsDir, newProjectTarget } from "./api";
 import { whileBusy } from "./busy";
-import { daysBetween, formatRealWorld } from "./dates";
 import { t } from "./i18n";
 import { openModal } from "./modal";
 import { markdownInput, MARKDOWN_HINT_INLINE } from "./md-input";
 import { PROJECTS_LIVE_ANYWHERE } from "./platform";
 import { el, focusWhenActive, toastError } from "./ui";
 
-// --- creating a project ----------------------------------------------------
-
 /**
- * Ask for a name, a place to put it, and a start date, then create the folder.
+ * Ask for a name and a place to put it, then create the folder.
  *
  * The folder is created rather than chosen: picking an existing empty folder
  * meant making one in the file dialog first, and offered the app a folder with
@@ -60,11 +48,6 @@ export function openNewProjectDialog(
     class: "input card__grow",
     type: "text",
     spellcheck: "false",
-  }) as HTMLInputElement;
-
-  const dateInput = el("input", {
-    class: "input input--date",
-    type: "date",
   }) as HTMLInputElement;
 
   const destination = el("p", { class: "hint" });
@@ -131,16 +114,14 @@ export function openNewProjectDialog(
   const create = () => {
     const parent = locationInput.value;
     const name = nameInput.value().trim();
-    if (!target || !parent || !name || !dateInput.value) return;
+    if (!target || !parent || !name) return;
     createButton.disabled = true;
     void (async () => {
       try {
         // The caller closes this dialog, as part of recording the move to the
         // new project; closing it here would record an extra step back to the
         // launch screen on the way.
-        onCreated(
-          await whileBusy(createProject(parent, name, dateInput.value, tab)),
-        );
+        onCreated(await whileBusy(createProject(parent, name, tab)));
       } catch (err) {
         toastError(t("Could not create the project"), err);
         createButton.disabled = false;
@@ -179,18 +160,6 @@ export function openNewProjectDialog(
             ),
           )
         : null,
-      el(
-        "div",
-        { class: "field" },
-        el("label", { text: t("Start date") }),
-        dateInput,
-        el("p", {
-          class: "hint",
-          // The point of overriding it: the journal usually starts before the
-          // day you got around to making the folder.
-          text: t("Day 1. Set it back to the day the work really started."),
-        }),
-      ),
       destination,
     ),
     foot: el(
@@ -204,103 +173,12 @@ export function openNewProjectDialog(
   createButton.disabled = true;
   focusWhenActive(nameInput.node);
 
-  // Both defaults need a round trip; fill them in as they arrive rather than
-  // holding the dialog closed until they do.
+  // The default needs a round trip; filled in as it arrives rather than holding
+  // the dialog closed until it does.
   void defaultProjectsDir().then((dir) => {
     if (!locationInput.value) {
       locationInput.value = dir;
       refreshDestination();
     }
   });
-  void journalToday().then((today) => {
-    if (!dateInput.value) dateInput.value = today;
-  });
-}
-
-// --- changing the start date afterwards ------------------------------------
-
-/**
- * Edit an open project's Day 1.
- *
- * Written straight through on change, like the entry editor: there is no save
- * button anywhere in the app, and the rescan puts the renumbered timeline on
- * screen immediately.
- */
-export function openStartDateEditor(project: Project): void {
-  const dateInput = el("input", {
-    class: "input input--date",
-    type: "date",
-    value: project.meta.start_date,
-  }) as HTMLInputElement;
-
-  const effect = el("p", { class: "hint" });
-
-  const describe = () => {
-    const start = dateInput.value;
-    if (!start) {
-      effect.textContent = "";
-      effect.classList.remove("hint--problem");
-      return;
-    }
-    if (project.entries.length === 0) {
-      effect.textContent = t("Day 1 is {date}.", { date: formatRealWorld(start) });
-      effect.classList.remove("hint--problem");
-      return;
-    }
-
-    const latest = project.entries[project.entries.length - 1];
-    const earliest = project.entries[0];
-    // The same arithmetic Rust does on the next scan; shown here so the effect
-    // of a date is visible before it is committed to.
-    const before = project.entries.filter(
-      (entry) => daysBetween(start, entry.journal_date) < 0,
-    ).length;
-
-    effect.textContent =
-      t("Your latest entry becomes Day {day}.", {
-        day: daysBetween(start, latest.journal_date) + 1,
-      }) +
-      (before > 0
-        ? ` ${t(
-            before === 1
-              ? "1 entry falls before this date, down to Day {day}."
-              : "{count} entries fall before this date, down to Day {day}.",
-            {
-              count: before,
-              day: daysBetween(start, earliest.journal_date) + 1,
-            },
-          )}`
-        : "");
-    effect.classList.toggle("hint--problem", before > 0);
-  };
-
-  dateInput.addEventListener("input", describe);
-  dateInput.addEventListener("change", () => {
-    if (!dateInput.value) return;
-    void setStartDate(dateInput.value).catch((err) =>
-      toastError(t("Could not change the start date"), err),
-    );
-  });
-  describe();
-
-  openModal({
-    title: t("Start date"),
-    body: el(
-      "div",
-      { class: "modal__body-inner" },
-      el(
-        "div",
-        { class: "field" },
-        el("label", { text: t("Day 1") }),
-        dateInput,
-        el("p", {
-          class: "hint",
-          text: t("A journal date: an entry written at 01:00 counts as the day before."),
-        }),
-      ),
-      effect,
-    ),
-  });
-
-  focusWhenActive(dateInput);
 }

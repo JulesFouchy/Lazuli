@@ -15,6 +15,7 @@ use std::time::SystemTime;
 use crate::atomic;
 use crate::authors;
 use crate::conflicts;
+use crate::dates;
 use crate::lang::say;
 use crate::model::{
     is_image, DateFormat, Entry, EntryFrontmatter, Project, ProjectMeta, SortOrder,
@@ -145,7 +146,7 @@ impl ProjectStore {
         let meta = read_meta(&self.root)?;
         let cover_images = list_images(&self.root.join(COVER_DIR));
 
-        let mut entries = Vec::new();
+        let mut reads = Vec::new();
         let mut seen = HashSet::new();
         self.read_from_disk = 0;
         for (entry_dir, dir_modified) in list_entry_dirs(&self.root)? {
@@ -159,25 +160,34 @@ impl ProjectStore {
                 continue;
             };
             seen.insert(entry_dir);
-
-            // `created` is paired with the entry only for the sort below; it is
-            // dropped before the project leaves this function, because an entry
-            // has a day and no time as far as the rest of the app is concerned.
-            let created = read.frontmatter.created;
-            let mut entry = Project::make_entry(
-                meta.start_date,
-                id,
-                read.frontmatter,
-                read.text,
-                read.images,
-            );
-            entry.conflict = read.conflict;
-            entries.push((created, entry));
+            reads.push((id, read));
         }
 
         // Drop cache entries for files that no longer exist, so a long session
         // of adding and deleting entries does not grow the map without bound.
         self.cache.retain(|path, _| seen.contains(path));
+
+        // A project starts with its first entry. Days are counted from that
+        // one, which is only known once every entry has been read.
+        let day_one = reads
+            .iter()
+            .map(|(_, read)| read.frontmatter.journal_date())
+            .min()
+            .unwrap_or_default();
+        let mut entries: Vec<_> = reads
+            .into_iter()
+            .map(|(id, read)| {
+                // `created` is paired with the entry only for the sort below; it
+                // is dropped before the project leaves this function, because an
+                // entry has a day and no time as far as the rest of the app is
+                // concerned.
+                let created = read.frontmatter.created;
+                let mut entry =
+                    Project::make_entry(day_one, id, read.frontmatter, read.text, read.images);
+                entry.conflict = read.conflict;
+                (created, entry)
+            })
+            .collect();
 
         // Day first, then the order the entries were written in, so two entries
         // on the same day read in the order they happened.
@@ -486,7 +496,7 @@ pub fn new_project_problem(root: &Path) -> Option<String> {
 ///
 /// Refuses any folder [`new_project_problem`] objects to, rather than writing
 /// into something that was already there.
-pub fn create_project(root: &Path, name: &str, start_date: NaiveDate) -> Result<ProjectMeta> {
+pub fn create_project(root: &Path, name: &str) -> Result<ProjectMeta> {
     if let Some(problem) = new_project_problem(root) {
         bail!("{problem}");
     }
@@ -497,11 +507,12 @@ pub fn create_project(root: &Path, name: &str, start_date: NaiveDate) -> Result<
 
     let meta = ProjectMeta {
         name: name.to_owned(),
-        start_date,
         cover: None,
         date_format: DateFormat::default(),
         sort_order: SortOrder::default(),
-        rest: Default::default(),
+        // Read by nothing here: a project starts with its first entry. But 0.4.0
+        // and older cannot open a project whose file does not have it.
+        rest: [("start_date".to_owned(), dates::today().to_string().into())].into(),
     };
     write_meta(root, &meta)?;
     Ok(meta)
@@ -747,8 +758,7 @@ mod tests {
     #[test]
     fn a_project_round_trips_through_disk() {
         let dir = TempDir::new("roundtrip");
-        create_project(&dir.0, "Woodworking bench", date(2026, 6, 1))
-            .expect("should create a project");
+        create_project(&dir.0, "Woodworking bench").expect("should create a project");
 
         let id = create_entry(&dir.0, date(2026, 7, 9), ts("2026-07-09T21:00:00+02:00"), None)
             .expect("should add entry");
@@ -766,16 +776,16 @@ mod tests {
         assert_eq!(project.entries.len(), 1);
         let entry = &project.entries[0];
         assert_eq!(entry.text, "Finally got the dovetails to close without a gap.");
-        assert_eq!(entry.day_number, 39);
+        assert_eq!(entry.day_number, 1);
         assert_eq!(entry.image, None);
     }
 
     #[test]
     fn creating_a_project_twice_in_one_folder_is_refused() {
         let dir = TempDir::new("twice");
-        create_project(&dir.0, "First", date(2026, 6, 1)).expect("first should succeed");
-        // Overwriting would silently discard the existing name and start date.
-        assert!(create_project(&dir.0, "Second", date(2026, 1, 1)).is_err());
+        create_project(&dir.0, "First").expect("first should succeed");
+        // Overwriting would silently discard the existing name.
+        assert!(create_project(&dir.0, "Second").is_err());
         assert_eq!(
             read_meta(&dir.0).expect("meta should still be readable").name,
             "First"
@@ -787,7 +797,7 @@ mod tests {
         let dir = TempDir::new("fresh");
         let root = dir.0.join("Woodworking bench");
         assert_eq!(new_project_problem(&root), None);
-        create_project(&root, "Woodworking bench", date(2026, 6, 1))
+        create_project(&root, "Woodworking bench")
             .expect("the folder should be created along with the project");
         assert!(root.join(META_FILE).is_file());
     }
@@ -797,7 +807,7 @@ mod tests {
         let dir = TempDir::new("occupied");
         fs::write(dir.0.join("holiday.jpg"), b"x").expect("should write a test file");
         assert!(new_project_problem(&dir.0).is_some());
-        assert!(create_project(&dir.0, "P", date(2026, 6, 1)).is_err());
+        assert!(create_project(&dir.0, "P").is_err());
         // The file that was there is still there, untouched.
         assert!(dir.0.join("holiday.jpg").is_file());
     }
@@ -805,9 +815,9 @@ mod tests {
     #[test]
     fn entries_sort_by_day_then_by_when_they_were_written() {
         let dir = TempDir::new("sort");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
 
-        // Added out of order, with two entries sharing Day 39.
+        // Added out of order, with two entries sharing Day 1.
         let later = create_entry(&dir.0, date(2026, 7, 10), ts("2026-07-10T09:00:00+02:00"), None)
             .expect("should add");
         let second = create_entry(&dir.0, date(2026, 7, 9), ts("2026-07-09T22:00:00+02:00"), None)
@@ -817,16 +827,50 @@ mod tests {
 
         let project = read_project(&dir.0).expect("should read");
         let days: Vec<i64> = project.entries.iter().map(|e| e.day_number).collect();
-        assert_eq!(days, vec![39, 39, 40]);
-        // Within Day 39, the one written first comes first.
+        assert_eq!(days, vec![1, 1, 2]);
+        // Within Day 1, the one written first comes first.
         let ids: Vec<&str> = project.entries.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, vec![first, second, later]);
     }
 
     #[test]
+    fn the_first_entry_is_day_one_whatever_start_date_says() {
+        let dir = TempDir::new("day-one");
+        write_a_project_from_before_identity(&dir.0);
+        let days = || -> Vec<i64> {
+            let project = read_project(&dir.0).expect("should read");
+            project.entries.iter().map(|entry| entry.day_number).collect()
+        };
+        // Its `start_date` is nine days before its only entry.
+        assert_eq!(days(), [1]);
+
+        // An earlier entry moves the start back, and everything after it along.
+        create_entry(&dir.0, date(2026, 5, 31), ts("2026-07-01T09:00:00+02:00"), None)
+            .expect("should add");
+        assert_eq!(days(), [1, 11]);
+    }
+
+    #[test]
+    fn start_date_is_still_written_for_builds_that_need_it() {
+        // 0.4.0 and older refuse a `lazuli.yaml` without one, so it has to be
+        // in a new project and survive the editing of an old one.
+        let new = TempDir::new("start-date-new");
+        create_project(&new.0, "P").expect("should create");
+        let written = fs::read_to_string(new.0.join(META_FILE)).expect("should read");
+        assert!(written.contains("start_date: "), "{written}");
+
+        let old = TempDir::new("start-date-old");
+        write_a_project_from_before_identity(&old.0);
+        let meta = read_meta(&old.0).expect("should read");
+        write_meta(&old.0, &meta).expect("should write");
+        let kept = fs::read_to_string(old.0.join(META_FILE)).expect("should read");
+        assert!(kept.contains("start_date: 2026-06-01"), "{kept}");
+    }
+
+    #[test]
     fn an_entry_is_filed_under_its_date_not_the_hour_it_was_written() {
         let dir = TempDir::new("late-night");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         // Written at 01:00 but marked as the 10th: the file says which day it
         // is about, and nothing re-derives it from the clock.
         create_entry(&dir.0, date(2026, 7, 10), ts("2026-07-10T01:00:00+02:00"), None)
@@ -839,7 +883,7 @@ mod tests {
     #[test]
     fn an_entry_file_without_a_date_field_still_reads() {
         let dir = TempDir::new("legacy");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
 
         // Exactly what the app wrote before entries carried their own date.
         let entry = dir.0.join(ENTRIES_DIR).join("legacy-id");
@@ -878,7 +922,7 @@ mod tests {
         // this machine alone should know may be written there. The one file
         // that used to be, a `.gitignore` for a sync base, went with the base.
         let dir = TempDir::new("new-project-files");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let mut names: Vec<String> = fs::read_dir(&dir.0)
             .expect("should list")
             .map(|entry| entry.expect("should read").file_name().to_string_lossy().into_owned())
@@ -893,7 +937,7 @@ mod tests {
         // dropped what it did not understand would strip a newer build's fields
         // every time it renamed the project.
         let dir = TempDir::new("meta-rest");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let path = dir.0.join(META_FILE);
         let written = fs::read_to_string(&path).expect("should read");
         fs::write(&path, format!("{written}mood: calm\n")).expect("should write");
@@ -981,7 +1025,7 @@ mod tests {
     #[test]
     fn a_new_entry_records_who_wrote_it() {
         let dir = TempDir::new("entry-author");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let created = DateTime::parse_from_rfc3339("2026-06-10T09:00:00+02:00")
             .expect("valid test timestamp");
 
@@ -996,7 +1040,7 @@ mod tests {
     fn editing_an_entry_does_not_change_who_wrote_it() {
         // Editing someone else's sentence does not make it yours.
         let dir = TempDir::new("author-kept");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let created = DateTime::parse_from_rfc3339("2026-06-10T09:00:00+02:00")
             .expect("valid test timestamp");
         let id = create_entry(&dir.0, date(2026, 6, 10), created, Some("author-1"))
@@ -1015,7 +1059,7 @@ mod tests {
         // The bug this fixes: conflict markers make the file unparseable, the
         // scan skipped it, and the entry left the timeline without a word.
         let dir = TempDir::new("conflict-visible");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let entry = dir.0.join(ENTRIES_DIR).join("conflicted");
         fs::create_dir_all(&entry).expect("should create");
         fs::write(
@@ -1042,7 +1086,7 @@ mod tests {
     #[test]
     fn a_second_copy_left_by_a_syncer_is_offered_beside_the_first() {
         let dir = TempDir::new("conflict-sidecar");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let entry = dir.0.join(ENTRIES_DIR).join("two-copies");
         fs::create_dir_all(&entry).expect("should create");
         fs::write(
@@ -1072,7 +1116,7 @@ mod tests {
     #[test]
     fn an_ordinary_entry_is_not_conflicted() {
         let dir = TempDir::new("conflict-none");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         create_entry(&dir.0, date(2026, 6, 10), ts("2026-06-10T09:00:00+02:00"), None)
             .expect("should add");
         assert!(read_project(&dir.0).expect("should read").entries[0]
@@ -1083,7 +1127,7 @@ mod tests {
     #[test]
     fn keeping_one_version_leaves_the_entry_settled_and_the_rest_in_the_trash() {
         let dir = TempDir::new("conflict-resolve");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let entry = dir.0.join(ENTRIES_DIR).join("conflicted");
         fs::create_dir_all(&entry).expect("should create");
         fs::write(
@@ -1113,7 +1157,7 @@ mod tests {
         // It says when the entry was made, which choosing between two sentences
         // does not change — and it is what orders entries sharing a day.
         let dir = TempDir::new("conflict-created");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let entry = dir.0.join(ENTRIES_DIR).join("conflicted");
         fs::create_dir_all(&entry).expect("should create");
         fs::write(
@@ -1147,7 +1191,7 @@ mod tests {
     #[test]
     fn a_malformed_entry_is_skipped_not_fatal() {
         let dir = TempDir::new("malformed");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let good = create_entry(&dir.0, date(2026, 6, 2), ts("2026-06-02T10:00:00+02:00"), None)
             .expect("should add");
 
@@ -1163,7 +1207,7 @@ mod tests {
     #[test]
     fn the_cache_serves_unchanged_files_and_notices_edits() {
         let dir = TempDir::new("cache");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let id = create_entry(&dir.0, date(2026, 6, 2), ts("2026-06-02T10:00:00+02:00"), None)
             .expect("should add");
 
@@ -1187,7 +1231,7 @@ mod tests {
     #[test]
     fn an_image_added_beside_an_unchanged_entry_is_noticed() {
         let dir = TempDir::new("images-cache");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let id = create_entry(&dir.0, date(2026, 6, 2), ts("2026-06-02T10:00:00+02:00"), None)
             .expect("should add");
         let folder = entry_dir(&dir.0, &id);
@@ -1209,7 +1253,7 @@ mod tests {
     #[test]
     fn a_folder_without_an_entry_file_is_not_an_entry() {
         let dir = TempDir::new("no-entry-file");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         create_entry(&dir.0, date(2026, 6, 2), ts("2026-06-02T10:00:00+02:00"), None)
             .expect("should add");
         fs::create_dir_all(dir.0.join(ENTRIES_DIR).join("not-an-entry"))
@@ -1229,7 +1273,7 @@ mod tests {
     #[test]
     fn a_settled_project_is_scanned_without_touching_a_single_entry() {
         let dir = TempDir::new("cache-hits");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         for day in 2..6 {
             create_entry(&dir.0, date(2026, 6, day), ts("2026-06-02T10:00:00+02:00"), None)
                 .expect("should add");
@@ -1265,7 +1309,7 @@ mod tests {
     #[test]
     fn a_removed_entry_leaves_nothing_behind_in_the_cache() {
         let dir = TempDir::new("cache-evict");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
         let id = create_entry(&dir.0, date(2026, 6, 2), ts("2026-06-02T10:00:00+02:00"), None)
             .expect("should add");
 
@@ -1282,7 +1326,7 @@ mod tests {
     #[test]
     fn writing_meta_preserves_a_chosen_cover() {
         let dir = TempDir::new("cover");
-        let mut meta = create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        let mut meta = create_project(&dir.0, "P").expect("should create");
         meta.cover = Some("sunset.jpg".into());
         write_meta(&dir.0, &meta).expect("should write");
         assert_eq!(
@@ -1304,7 +1348,7 @@ mod tests {
         // what a single-name check would strand.
         for legacy in LEGACY_META_FILES {
             let dir = TempDir::new("legacy-detect");
-            create_project(&dir.0, "Old", date(2026, 6, 1)).expect("should create");
+            create_project(&dir.0, "Old").expect("should create");
             make_legacy(&dir.0, legacy);
 
             assert!(is_project(&dir.0), "{legacy} should be detected");
@@ -1316,7 +1360,7 @@ mod tests {
     fn opening_a_folder_from_before_either_rename_renames_its_marker_file() {
         for legacy in LEGACY_META_FILES {
             let dir = TempDir::new("legacy-migrate");
-            create_project(&dir.0, "Old", date(2026, 6, 1)).expect("should create");
+            create_project(&dir.0, "Old").expect("should create");
             make_legacy(&dir.0, legacy);
 
             migrate_meta(&dir.0).expect("should migrate");
@@ -1330,7 +1374,7 @@ mod tests {
     #[test]
     fn migrating_a_folder_holding_both_files_writes_over_neither() {
         let dir = TempDir::new("legacy-both");
-        create_project(&dir.0, "Current", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "Current").expect("should create");
         fs::write(dir.0.join(LEGACY_META_FILES[0]), "name: Stale\nstart_date: 2020-01-01\n")
             .expect("should write the stale file");
 
@@ -1343,7 +1387,7 @@ mod tests {
     #[test]
     fn migrating_a_folder_that_never_had_the_old_name_does_nothing() {
         let dir = TempDir::new("legacy-none");
-        create_project(&dir.0, "P", date(2026, 6, 1)).expect("should create");
+        create_project(&dir.0, "P").expect("should create");
 
         migrate_meta(&dir.0).expect("should be a no-op");
 
@@ -1364,14 +1408,12 @@ mod tests {
     fn meta_round_trips_through_yaml() {
         let meta = ProjectMeta {
             name: "Woodworking bench".into(),
-            start_date: date(2026, 6, 1),
             cover: Some("sunset-take2.jpg".into()),
             date_format: DateFormat::Day,
             sort_order: SortOrder::Oldest,
             rest: Default::default(),
         };
         let yaml = serde_yaml::to_string(&meta).expect("should serialise");
-        assert!(yaml.contains("start_date: 2026-06-01"));
         let back: ProjectMeta = serde_yaml::from_str(&yaml).expect("should deserialise");
         assert_eq!(meta, back);
     }

@@ -157,8 +157,6 @@ function rfc3339(date, hour, minute) {
   );
 }
 
-let startDate = null;
-
 dates.forEach((date, index) => {
   const id = randomUUID();
   const dir = join(OUT, "entries", id);
@@ -170,14 +168,6 @@ dates.forEach((date, index) => {
   const hour = lateNight ? 1 : 9 + Math.floor(rand() * 12);
   const minute = Math.floor(rand() * 60);
   const created = rfc3339(date, hour, minute);
-
-  if (startDate === null) {
-    const first = new Date(date);
-    first.setHours(hour, minute, 0, 0);
-    // The project starts on the first entry's journal day: shift back 5h.
-    const shifted = new Date(first.getTime() - 5 * 3600_000);
-    startDate = `${shifted.getFullYear()}-${pad(shifted.getMonth() + 1)}-${pad(shifted.getDate())}`;
-  }
 
   // Some entries keep several attempts; one in ten has no image at all.
   const attempts = rand() < 0.25 ? 3 : rand() < 0.5 ? 2 : 1;
@@ -203,7 +193,7 @@ dates.forEach((date, index) => {
 
 writeFileSync(
   join(OUT, "lazuli.yaml"),
-  `name: Woodworking bench\nstart_date: ${startDate}\ncover: bench-wide-take2.png\n`,
+  "name: Woodworking bench\ncover: bench-wide-take2.png\n",
 );
 
-console.log(`wrote ${COUNT} entries to ${OUT} (start_date ${startDate})`);
+console.log(`wrote ${COUNT} entries to ${OUT}`);

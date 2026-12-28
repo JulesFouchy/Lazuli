@@ -386,9 +386,7 @@ input {
  */
 .recent__row--cover .recent__name,
 .recent__row--cover .recent__path,
-.banner--cover .banner__name,
-.banner--cover .banner__meta,
-.banner--cover .banner__hint {
+.banner--cover .banner__name {
   color: var(--on-photo);
   -webkit-text-stroke: var(--photo-stroke, 1.5px) var(--on-photo-outline);
   paint-order: stroke fill;
@@ -845,10 +843,8 @@ body.dragging * {
 .banner__bar {
   position: absolute;
   inset: auto 0 0 0;
+  /* So the name is as wide as its text, and the rest of the row is banner. */
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
   padding: 20px 28px;
 }
 
@@ -878,43 +874,12 @@ body.dragging * {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.banner__meta {
-  color: var(--text-dim);
-  font-family: var(--mono);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.banner--cover .banner__meta {
-  --photo-stroke: 1.5px;
-}
-
-/* Underlined on hover only: the start date reads as part of the sentence until
-   you go looking for something to click. */
-.banner__start {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: none;
-  padding: 0;
-}
-
-.banner__start:hover {
-  color: var(--text);
-  text-decoration: underline;
-}
-
-.banner--cover .banner__start:hover {
-  color: var(--on-photo);
-}
-
 .banner__hint {
   position: absolute;
   top: 16px;
   left: 20px;
   font-size: 12px;
   color: var(--text-dim);
-  --photo-stroke: 1.5px;
   opacity: 0;
   transition: opacity 140ms;
 }
@@ -2033,17 +1998,10 @@ body.dragging * {
     opacity: 1;
   }
 
-  /* "Click to change the cover" is the only thing that says the banner is a
-     button at all. */
+  /* "Click to change the cover" is the only thing that says an empty banner is
+     a button at all. */
   .banner__hint {
     opacity: 1;
-  }
-
-  /* The start date reads as part of a sentence until hovered, and a sentence
-     is not something anybody taps. */
-  .banner__start {
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
 
   /* There is no Escape, and the viewer has no backdrop to tap. Kept in reach
@@ -2151,26 +2109,17 @@ body.dragging * {
   }
 
   /* A third of a phone screen is too much to spend on the cover before the
-     first entry, and the bar across its foot has to be able to wrap: the name
-     and "N entries · started X" cannot both fit on one line at this width, and
-     `space-between` would squeeze the name to nothing rather than admit it. */
+     first entry. */
   .banner {
     height: 200px;
   }
 
   .banner__bar {
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 12px;
     padding: 14px 16px;
   }
 
   .banner__name {
     font-size: 24px;
-  }
-
-  .banner__meta {
-    white-space: normal;
   }
 
   /* Dialogs become sheets: up from the bottom edge, full width, and no taller

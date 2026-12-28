@@ -104,29 +104,11 @@ const FRENCH = {
   Name: "Nom",
   Location: "Emplacement",
   "Browse…": "Parcourir…",
-  "Start date": "Date de début",
-  "Day 1. Set it back to the day the work really started.":
-    "Jour 1. Reculez-la au jour où le travail a vraiment commencé.",
-  "Day 1": "Jour 1",
-  "Day 1 is {date}.": "Le jour 1 est le {date}.",
-  "Your latest entry becomes Day {day}.":
-    "Votre dernière entrée devient le jour {day}.",
-  "1 entry falls before this date, down to Day {day}.":
-    "1 entrée tombe avant cette date, jusqu’au jour {day}.",
-  "{count} entries fall before this date, down to Day {day}.":
-    "{count} entrées tombent avant cette date, jusqu’au jour {day}.",
-  "Could not change the start date": "Impossible de changer la date de début",
-  "A journal date: an entry written at 01:00 counts as the day before.":
-    "Une date de journal : une entrée écrite à 01:00 compte pour la veille.",
 
   // The project
   "Click to change the cover": "Cliquer pour changer la couverture",
   "The project's name. Markdown works here":
     "Le nom du projet. Le Markdown fonctionne ici",
-  "1 entry": "1 entrée",
-  "{count} entries": "{count} entrées",
-  "started {date}": "commencé le {date}",
-  "Change the start date": "Changer la date de début",
   // Short, because it shares a phone's width with the rest of the toolbar.
   "New entry": "+ Entrée",
   "Newest ↓": "Récentes ↓",

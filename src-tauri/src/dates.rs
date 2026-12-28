@@ -43,13 +43,10 @@ pub fn today() -> NaiveDate {
     journal_date(Local::now().fixed_offset())
 }
 
-/// The "Day N" number for a journal date: the project's `start_date` is Day 1.
-///
-/// Entries before the start date yield zero or negative numbers. That is
-/// reported honestly rather than clamped; the UI offers to move `start_date`
-/// back instead of lying about the count.
-pub fn day_number(start_date: NaiveDate, date: NaiveDate) -> i64 {
-    (date - start_date).num_days() + 1
+/// The "Day N" number for a journal date, given the day of the project's first
+/// entry, which is Day 1.
+pub fn day_number(day_one: NaiveDate, date: NaiveDate) -> i64 {
+    (date - day_one).num_days() + 1
 }
 
 /// Whole days between two journal dates, for the timeline's gap connectors.
@@ -169,18 +166,11 @@ mod tests {
     }
 
     #[test]
-    fn start_date_is_day_one() {
+    fn days_are_counted_from_one() {
         let start = d(2026, 6, 1);
         assert_eq!(day_number(start, d(2026, 6, 1)), 1);
         assert_eq!(day_number(start, d(2026, 6, 2)), 2);
         assert_eq!(day_number(start, d(2026, 7, 9)), 39);
-    }
-
-    #[test]
-    fn entries_before_the_start_date_are_reported_honestly() {
-        let start = d(2026, 6, 1);
-        assert_eq!(day_number(start, d(2026, 5, 31)), 0);
-        assert_eq!(day_number(start, d(2026, 5, 30)), -1);
     }
 
     #[test]

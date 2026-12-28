@@ -46,7 +46,7 @@ import {
   isContextMenuOpen,
   openContextMenu,
 } from "./context-menu";
-import { adoptDateFormat, formatRealWorld, onDateFormatChange } from "./dates";
+import { adoptDateFormat, onDateFormatChange } from "./dates";
 import { beginDrag, type DropZone } from "./drag";
 import {
   announceDeletion,
@@ -84,7 +84,7 @@ import {
   adopt as adoptProfile,
   avatarContents,
 } from "./profile";
-import { openNewProjectDialog, openStartDateEditor } from "./project-setup";
+import { openNewProjectDialog } from "./project-setup";
 import { openSettingsDialog } from "./settings";
 import { startTheme } from "./theme";
 import { openTrashDialog } from "./trash-view";
@@ -734,40 +734,14 @@ function banner(project: Project): HTMLElement {
           cover,
         )
       : null,
-    el("div", { class: "banner__hint", text: t("Click to change the cover") }),
+    // Only on an empty banner, where there is nothing to say it can hold a
+    // picture: the name is the one piece of text that goes over a photograph.
+    !cover &&
+      el("div", { class: "banner__hint", text: t("Click to change the cover") }),
     // No buttons over the cover: Escape and the mouse's Back button leave the
     // project, and Reveal in Explorer is on the project's own right-click menu
     // on the launch screen.
-    el(
-      "div",
-      { class: "banner__bar" },
-      nameField,
-      el(
-        "div",
-        { class: "banner__meta" },
-        el("span", {
-          text: `${
-            project.entries.length === 1
-              ? t("1 entry")
-              : t("{count} entries", { count: project.entries.length })
-          } · `,
-        }),
-        el("button", {
-          class: "banner__start",
-          // "started" is part of the target: it is the label for the date, and
-          // aiming at eleven characters of date is a small thing to ask.
-          text: t("started {date}", {
-            date: formatRealWorld(project.meta.start_date),
-          }),
-          title: t("Change the start date"),
-          onclick: (event: Event) => {
-            // The banner itself opens the cover picker.
-            event.stopPropagation();
-            openHere({ kind: "start-date" });
-          },
-        }),
-      ),
-    ),
+    el("div", { class: "banner__bar" }, nameField),
   );
 }
 
@@ -1206,7 +1180,6 @@ type Modal =
   | { kind: "entry"; id: string }
   | { kind: "view"; id: string }
   | { kind: "cover" }
-  | { kind: "start-date" }
   | { kind: "new-project" }
   | { kind: "settings" }
   | { kind: "trash" };
@@ -1266,7 +1239,6 @@ function isPlace(value: unknown): value is Place {
   if (kind === "entry" || kind === "view") return typeof id === "string";
   return (
     kind === "cover" ||
-    kind === "start-date" ||
     kind === "new-project" ||
     kind === "settings" ||
     kind === "trash"
@@ -1540,9 +1512,6 @@ function showModal(modal: Modal): void {
       break;
     case "cover":
       if (project) openCoverPicker(editorContext);
-      break;
-    case "start-date":
-      if (project) openStartDateEditor(project);
       break;
     case "new-project":
       openNewProjectDialog(currentTab(knownTabs ?? []), projectCreated);

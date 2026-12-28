@@ -10,8 +10,6 @@ import { HAS_RAW_IPC } from "./platform";
 
 export interface ProjectMeta {
   name: string;
-  /** `YYYY-MM-DD`. A journal date: Day 1. */
-  start_date: string;
   /** Filename within `cover/`, or null. */
   cover: string | null;
   /** How this project's dates are read. A property of the project, not of the machine. */
@@ -218,18 +216,12 @@ export const newProjectTarget = (parent: string, name: string) =>
     folder: folderName(name),
   });
 
-/** Create a project in a new folder inside `parent`. `startDate` is `YYYY-MM-DD`. */
-export const createProject = (
-  parent: string,
-  name: string,
-  startDate: string,
-  tab: number,
-) =>
+/** Create a project in a new folder inside `parent`. */
+export const createProject = (parent: string, name: string, tab: number) =>
   invoke<Project>("create_project", {
     parent,
     folder: folderName(name),
     name,
-    startDate,
     tab,
   });
 
@@ -311,9 +303,6 @@ export const setProjectName = (name: string, wasCalled: string) =>
     folder: folderName(name),
     wasFolder: folderName(wasCalled),
   });
-
-export const setStartDate = (startDate: string) =>
-  invoke<void>("set_start_date", { startDate });
 
 export const setCover = (filename: string | null) =>
   invoke<void>("set_cover", { filename });
@@ -471,9 +460,6 @@ export const defaultProjectsDir = () => invoke<string>("default_projects_dir");
 
 /** A project folder named on the command line, if any. */
 export const startupProject = () => invoke<string | null>("startup_project");
-
-/** The journal day currently in progress, `YYYY-MM-DD`. */
-export const journalToday = () => invoke<string>("journal_today");
 
 /**
  * Read the open project's folder again, from scratch.

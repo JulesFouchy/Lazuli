@@ -17,9 +17,6 @@ use crate::dates;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProjectMeta {
     pub name: String,
-    /// Day 1. A journal date, so a project begun at 03:00 records the previous
-    /// calendar day.
-    pub start_date: NaiveDate,
     /// Filename within `cover/`, or `None` when no cover has been chosen. The
     /// other files in `cover/` are attempts that were kept.
     #[serde(default)]
@@ -57,7 +54,7 @@ pub enum DateFormat {
     /// The calendar date.
     #[default]
     Real,
-    /// Days since the project's start date.
+    /// Days since the project's first entry.
     Day,
 }
 
@@ -172,8 +169,9 @@ pub struct Project {
 
 impl Project {
     /// Build an [`Entry`] from its parts, deriving the journal-day fields.
+    /// `day_one` is the day of the project's earliest entry.
     pub fn make_entry(
-        start_date: NaiveDate,
+        day_one: NaiveDate,
         id: String,
         frontmatter: EntryFrontmatter,
         text: String,
@@ -191,7 +189,7 @@ impl Project {
             image,
             images,
             journal_date,
-            day_number: dates::day_number(start_date, journal_date),
+            day_number: dates::day_number(day_one, journal_date),
             author: frontmatter.author,
             // Filled in by the scan, which is what reads the folder around the
             // entry and so is the only thing that can see a second version.
