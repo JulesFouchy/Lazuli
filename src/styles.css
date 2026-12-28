@@ -787,6 +787,26 @@ body.dragging * {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+.banner__tools {
+  display: flex;
+  flex: none;
+  align-self: flex-end;
+  gap: 8px;
+  margin-left: auto;
+  cursor: default;
+}
+
+/* A ground of their own over a photograph, the same in both themes: thin lines
+   would be lost against whatever the picture happens to hold there. */
+.banner--cover .banner__tools .button {
+  background: rgb(0 0 0 / 0.5);
+  color: #fff;
+}
+
+.banner--cover .banner__tools .button:hover {
+  background: rgb(0 0 0 / 0.7);
+}
+
 .banner__hint {
   position: absolute;
   top: 16px;
@@ -807,29 +827,6 @@ body.dragging * {
   max-width: 720px;
   margin: 0 auto;
   padding: 32px 24px 120px;
-}
-
-.timeline__toolbar {
-  display: flex;
-  justify-content: flex-end;
-  gap: 2px;
-  margin-bottom: 12px;
-}
-
-/* In the page's right margin, where there is one wide enough to hold it, so
-   that the timeline starts at the top. `top` stays unset: the toolbar keeps the
-   height it has in the flow, just below the banner. */
-@media (min-width: 840px) {
-  .project {
-    position: relative;
-  }
-
-  .timeline__toolbar {
-    position: absolute;
-    right: 12px;
-    flex-direction: column;
-    margin-bottom: 0;
-  }
 }
 
 .card {

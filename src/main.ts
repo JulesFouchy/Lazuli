@@ -377,12 +377,7 @@ function relocate(path: string, index: number): void {
 }
 
 function projectView(project: Project): HTMLElement {
-  return el(
-    "div",
-    { class: "project" },
-    banner(project),
-    timelineSection(project),
-  );
+  return el("div", {}, banner(project), timelineSection(project));
 }
 
 function banner(project: Project): HTMLElement {
@@ -460,10 +455,26 @@ function banner(project: Project): HTMLElement {
     // picture: the name is the one piece of text that goes over a photograph.
     !cover &&
       el("div", { class: "banner__hint", text: t("Click to change the cover") }),
-    // No buttons over the cover: Escape and the mouse's Back button leave the
-    // project, and Reveal in Explorer is on the project's own right-click menu
-    // on the launch screen.
-    el("div", { class: "banner__bar" }, nameField),
+    // Nothing here for leaving the project, which Escape and the mouse's Back
+    // button do, nor for Reveal in Explorer, which is on the project's own
+    // right-click menu on the launch screen.
+    el(
+      "div",
+      { class: "banner__bar" },
+      nameField,
+      el(
+        "div",
+        {
+          class: "banner__tools",
+          // The banner beneath opens the cover picker.
+          onclick: (event: Event) => event.stopPropagation(),
+        },
+        iconButton("settings", t("Settings"), () =>
+          openHere({ kind: "settings" }),
+        ),
+        iconButton("trash", t("Trash"), () => openHere({ kind: "trash" })),
+      ),
+    ),
   );
 }
 
@@ -471,14 +482,6 @@ function timelineSection(project: Project): HTMLElement {
   return el(
     "main",
     { class: "timeline" },
-    el(
-      "div",
-      { class: "timeline__toolbar" },
-      iconButton("settings", t("Settings"), () =>
-        openHere({ kind: "settings" }),
-      ),
-      iconButton("trash", t("Trash"), () => openHere({ kind: "trash" })),
-    ),
     renderTimeline(
       project,
       {
