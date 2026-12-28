@@ -588,6 +588,13 @@ input {
   padding-top: 24px;
 }
 
+.storage-request {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .launch__actions {
   display: flex;
   gap: 10px;
@@ -1749,7 +1756,8 @@ body.dragging * {
 
 /* The camera lives inside the picker, so it needs its own air: the zone itself
    stacks its children with no gap. */
-.camera__open {
+.camera__open,
+.picker__sources {
   margin: 10px 0;
 }
 

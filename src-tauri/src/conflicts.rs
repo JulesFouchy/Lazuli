@@ -114,8 +114,7 @@ pub fn sidecars(dir: &Path) -> Vec<PathBuf> {
 ///
 /// A scan wants two things from an entry folder — which images are in it, and
 /// whether a syncer left a second copy of the entry — and listing it twice to
-/// answer them separately is a round trip wasted where a listing is not a
-/// syscall. See `ideas/mobile-storage.md`.
+/// answer them separately is one read of every entry folder wasted.
 fn sidecars_among(dir: &Path, names: &[String]) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = names
         .iter()

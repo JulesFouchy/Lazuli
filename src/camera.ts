@@ -209,8 +209,7 @@ async function capture(
   }
 
   try {
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    const saved = await importImageBytes(options.entryId, photoName(), bytes);
+    const saved = await importImageBytes(options.entryId, photoName(), blob);
     toast(`Added ${saved}`);
     options.onChanged();
   } catch (err) {
@@ -219,7 +218,7 @@ async function capture(
 }
 
 /** `photo-2026-09-17T14-05-31.jpg`, in the shape pasted images already use. */
-function photoName(): string {
+export function photoName(): string {
   return `photo-${fileStamp()}.jpg`;
 }
 

@@ -9,7 +9,7 @@
 
 shortcut for bold, italic etc
 
-pouvoir recadrer une photo / choisir le mod de fit genre stretch, fit avec en background la photo blurée 
+pouvoir recadrer une photo / choisir le mode de fit genre stretch, fit avec en background la photo blurée 
 
 - copy/cut/paste entries
 

@@ -27,7 +27,7 @@ Which reframes the value. Streaming does not make the 15 seconds shorter; it mak
 
 There is no project of this size yet — 2000 entries is five and a half years of daily journalling. The second event channel, the partial-project state and the ordering heuristic below are real complexity, and the scan already runs off the main thread so a slow open no longer freezes the page.
 
-What would move this up: the phone. A project folder on Android is reached through the Storage Access Framework, where a directory listing is a round trip into another process rather than a syscall, and a first open pays `N` of them with nothing on screen — no cache to tier against and no recursive listing to ask for instead. Measure a real project on a device before building this, and size the batches against that number rather than against a desktop one. See [mobile-storage.md](mobile-storage.md).
+What would move this up: the phone. Its storage is slower, Android serves shared folders through a layer of its own, and a project a syncer has just brought is always a first open. Measure a real project on a device before building this, and size the batches against that number rather than against a desktop one.
 
 ## How
 

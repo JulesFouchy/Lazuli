@@ -1,24 +1,10 @@
-# Builds an Android APK and hands it back as a workflow artifact, to be
-# downloaded and sideloaded onto a phone.
+# Builds a signed release APK and hands it back as a workflow artifact.
 #
-# It exists because the Android SDK and NDK are several gigabytes to install on
-# a machine that may never need them otherwise, and the runner image already
-# carries both. That makes this the cheapest way to find out whether the mobile
-# build compiles at all, and the way testers get something to install.
+# Built here rather than locally because the Android SDK and NDK are several
+# gigabytes, and the runner image already carries both.
 #
-# **It is not a substitute for the SDK when the time comes to work on the phone
-# build in earnest.** `tauri android dev` reloads a change in seconds where this
-# takes minutes, `adb logcat` is the only way to see why something failed, and
-# nothing here can answer a question about how fast a real device reads a real
-# folder. Build here; measure and debug there.
-#
-# Dispatched by hand, never on a push, for the same reason as everything else in
-# this repository: it is a private repo, its Actions minutes are not free, and
-# the checks that matter run on the one machine this is developed on.
-#
-# Signing and the Play upload are deliberately not here. A debug APK installs on
-# a phone that has allowed it, which is all a tester needs, and a release build
-# wants a keystore that does not exist yet.
+# Dispatched by hand, never on a push, like everything else in this repository:
+# it is private, so its Actions minutes are not free.
 
 name: Android
 
@@ -80,45 +66,33 @@ jobs:
 
       - run: npm ci
 
-      # Only the first time. Once `gen/android/` is committed it is source: the
-      # manifest, `MainActivity.kt` and the Gradle signing config are all edited
-      # by hand, and re-generating would put them back.
-      - name: Generate the Android project, if it is not in the repository yet
+      # Android installs an update only over an app signed with the same key, so
+      # this one has to stay the same for as long as anybody has Lazuli.
+      - name: Write the signing key
+        working-directory: src-tauri/gen/android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -d src-tauri/gen/android ]; then
-            echo "Using the committed src-tauri/gen/android."
-          else
-            echo "No src-tauri/gen/android — generating one."
-            npm run tauri android init
-          fi
+          base64 --decode <<< "$KEYSTORE" > "$RUNNER_TEMP/lazuli.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/lazuli.jks"
+            echo "keyAlias=lazuli"
+            echo "password=$PASSWORD"
+          } > keystore.properties
 
-      - run: npm run tauri android build -- --apk --debug --target ${{ inputs.abi }}
+      - run: npm run tauri android build -- --apk --target ${{ inputs.abi }}
 
-      # Whether or not the build got as far as an APK: on a first run this is
-      # the thing worth having, because it is what has to be committed before
-      # the manifest can be edited.
-      #
-      # `include-hidden-files`, or the `.gitignore` files Tauri writes into the
-      # generated project are silently left out and what comes back is not the
-      # project it made. `jniLibs` is the built library copied into the source
-      # tree — 170MB of it, and an output rather than a source.
-      - name: Keep the generated project
-        if: always()
-        uses: actions/upload-artifact@v4
+      # Gradle leaves the APK unsigned rather than failing when it has no key,
+      # and a phone then refuses it without saying why.
+      - name: Check the signature and name the file
+        run: |
+          apk="$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk')"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
+          mv "$apk" "lazuli-$(node -p "require('./package.json').version").apk"
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: gen-android-${{ github.sha }}
-          include-hidden-files: true
-          path: |
-            src-tauri/gen/android
-            !src-tauri/gen/android/.gradle
-            !src-tauri/gen/android/**/build
-            !src-tauri/gen/android/app/src/main/jniLibs
-            !src-tauri/gen/android/local.properties
-          if-no-files-found: warn
-
-      - name: Keep the APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: lazuli-${{ inputs.abi }}-debug
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          name: lazuli-android-${{ inputs.abi }}
+          path: lazuli-*.apk
           if-no-files-found: error

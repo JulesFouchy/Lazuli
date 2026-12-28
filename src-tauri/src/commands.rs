@@ -1,8 +1,10 @@
 //! The Tauri command surface, and the state behind it.
 
 use anyhow::{anyhow, bail, Context, Result};
+use base64::{prelude::BASE64_STANDARD as BASE64, Engine};
 use chrono::{Local, NaiveDate};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -238,7 +240,11 @@ fn open_at(app: &AppHandle, path: PathBuf) -> Result<Project> {
 
     let mut store = ProjectStore::new(&path);
     let snapshot = store.scan()?;
-    let watcher = watch::watch_project(app.clone(), &path)?;
+    // A folder that cannot be watched is still a project that can be read:
+    // the app's own writes rescan, and so does coming back to the window.
+    let watcher = watch::watch_project(app.clone(), &path)
+        .inspect_err(|err| eprintln!("lazuli: {err:#}"))
+        .ok();
 
     // Behind the open rather than inside it: a project of real photographs that
     // has never had thumbnails takes seconds to build them, and the timeline
@@ -267,7 +273,7 @@ fn open_at(app: &AppHandle, path: PathBuf) -> Result<Project> {
         .replace(OpenProject {
             store,
             snapshot: snapshot.clone(),
-            watcher: Some(watcher),
+            watcher,
             undo: Vec::new(),
         });
     if let Some(open) = replaced {
@@ -288,8 +294,6 @@ pub async fn close_project(app: AppHandle) -> CmdResult<()> {
     Ok(())
 }
 
-/// Re-read the project and tell the frontend only if something actually
-/// differs. Called by the watcher and after every write.
 /// Read the open project's folder again, because the window has come back.
 ///
 /// The watcher is the usual way a change is noticed, and it is not something
@@ -310,6 +314,8 @@ pub async fn rescan_now(app: AppHandle) -> CmdResult<()> {
     .await?)
 }
 
+/// Re-read the project and tell the frontend only if something actually
+/// differs. Called by the watcher and after every write.
 pub fn rescan_and_emit(app: &AppHandle) {
     let state = app.state::<AppState>();
     let mut guard = state.open.lock().expect("project lock was poisoned");
@@ -639,6 +645,22 @@ fn choose_image(open: &OpenProject, entry_id: Option<&str>, filename: &str) -> R
     }
 }
 
+/// A picture out of the request that carried it.
+///
+/// Raw wherever the webview allows it. Android's does not, so there the page
+/// sends base64; and Tauri itself falls back to a list of numbers on a desktop
+/// whose webview refuses its protocol.
+fn picture_bytes(body: &tauri::ipc::InvokeBody) -> Result<Cow<'_, [u8]>> {
+    use tauri::ipc::InvokeBody;
+    Ok(match body {
+        InvokeBody::Raw(bytes) => Cow::Borrowed(bytes),
+        InvokeBody::Json(json) => Cow::Owned(match json["base64"].as_str() {
+            Some(text) => BASE64.decode(text).context("decoding the image")?,
+            None => Vec::<u8>::deserialize(json).context("the image arrived without any bytes")?,
+        }),
+    })
+}
+
 /// Save image bytes from the page into an entry folder or `cover/`.
 ///
 /// The bytes come over as the request body rather than as an argument, because
@@ -672,9 +694,7 @@ pub fn import_image_bytes(
                 .into_owned()
         })
         .ok_or_else(|| anyhow!("the image arrived without a name"))?;
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err(anyhow!("the image arrived without any bytes").into());
-    };
+    let bytes = picture_bytes(request.body())?;
 
     Ok(with_project(&app, &state, |open| {
         // A pasted file keeps the name it had in Explorer, so this one comes
@@ -689,7 +709,7 @@ pub fn import_image_bytes(
         fs::create_dir_all(&target)
             .with_context(|| format!("creating {}", target.display()))?;
         let destination = unique_path(&target, &filename);
-        atomic::write(&destination, bytes)
+        atomic::write(&destination, &bytes)
             .with_context(|| format!("writing {}", destination.display()))?;
         thumbs::build_one(&root_of(open), &destination);
         let saved = file_name_of(&destination);
@@ -909,7 +929,34 @@ pub async fn project_tabs(app: AppHandle) -> CmdResult<Vec<TabView>> {
     Ok(off_thread(move || Ok(read_tabs(&app))).await?)
 }
 
+/// List every project in the one folder a phone keeps them in.
+///
+/// A project there may never have been opened here: a syncer brought it, or it
+/// was there before the app was reinstalled.
+fn list_the_projects_folder(app: &AppHandle) {
+    let Ok(folder) = fs::read_dir(default_projects_dir(app.clone())) else {
+        return;
+    };
+    let listed = library::read(app);
+    let found: Vec<PathBuf> = folder
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| !listed.tabs.iter().any(|tab| tab.projects.contains(path)))
+        .filter(|path| store::is_project(path))
+        .collect();
+    if !found.is_empty() {
+        library::update(app, |library| {
+            for path in &found {
+                library.ensure(path);
+            }
+        });
+    }
+}
+
 fn read_tabs(app: &AppHandle) -> Vec<TabView> {
+    if cfg!(mobile) {
+        list_the_projects_folder(app);
+    }
     let state = app.state::<AppState>();
     let mut cache = state.listed.lock().expect("the listing cache was poisoned");
     let mut listed = Vec::new();
@@ -969,9 +1016,14 @@ fn listed_project(
     // webview has to be allowed to load that one folder. Not recursive,
     // and not the whole project: nothing else is shown until it opens.
     if meta.as_ref().is_some_and(|meta| meta.cover.is_some()) {
-        let _ = app
-            .asset_protocol_scope()
-            .allow_directory(path.join(store::COVER_DIR), false);
+        // The thumbnail is what is shown; the cover itself is what it falls
+        // back to.
+        for folder in [
+            path.join(store::COVER_DIR),
+            path.join(thumbs::THUMBS_DIR).join(store::COVER_DIR),
+        ] {
+            let _ = app.asset_protocol_scope().allow_directory(folder, false);
+        }
     }
     let listed = ListedProject {
         name: meta
@@ -1385,27 +1437,7 @@ fn data_url(path: &Path) -> Option<String> {
         "webp" => "image/webp",
         _ => "image/png",
     };
-    Some(format!("data:{media};base64,{}", base64(&bytes)))
-}
-
-/// Base64, written out here rather than taken as a dependency for one use.
-fn base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let bits = chunk
-            .iter()
-            .enumerate()
-            .fold(0u32, |bits, (index, byte)| bits | (*byte as u32) << (16 - 8 * index));
-        for index in 0..=chunk.len() {
-            out.push(ALPHABET[(bits >> (18 - 6 * index) & 0b11_1111) as usize] as char);
-        }
-        for _ in chunk.len()..3 {
-            out.push('=');
-        }
-    }
-    out
+    Some(format!("data:{media};base64,{}", BASE64.encode(&bytes)))
 }
 
 /// Change the name published alongside this user's entries.
@@ -1695,26 +1727,42 @@ pub fn set_theme_preference(
 /// where this project's journals are kept and committed alongside the code.
 /// A shipped build has no repo, so it falls back to the user's documents.
 fn built_in_projects_dir(app: &AppHandle) -> PathBuf {
-    if cfg!(debug_assertions) {
+    if cfg!(all(debug_assertions, desktop)) {
         // `CARGO_MANIFEST_DIR` is `<repo>/src-tauri`, baked in at compile time.
         if let Some(repo) = Path::new(env!("CARGO_MANIFEST_DIR")).parent() {
             return repo.join("projects");
         }
     }
-    app.path()
+    let documents = app
+        .path()
         .document_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
+        .unwrap_or_else(|_| PathBuf::from("."));
+    shared_documents(&documents)
+        .unwrap_or(documents)
         .join("Lazuli")
 }
 
-/// The folder the "new project" dialog should open in.
+/// The phone's own Documents folder, from the one Android calls the app's.
+///
+/// What Tauri hands back there is `<storage>/Android/data/<app>/files/Documents`,
+/// which no other app can reach and which goes when the app is uninstalled.
+/// `None` for a path that is not of that shape, which is every desktop's.
+fn shared_documents(app_documents: &Path) -> Option<PathBuf> {
+    let app_data = app_documents
+        .ancestors()
+        .find(|folder| folder.ends_with("Android/data"))?;
+    Some(app_data.parent()?.parent()?.join("Documents"))
+}
+
+/// The folder the "new project" dialog should open in. On a phone, the one
+/// folder projects live in.
 ///
 /// Created if it does not exist, so the dialog never opens on a missing path.
 #[tauri::command]
 pub fn default_projects_dir(app: AppHandle) -> PathBuf {
     let dir = read_settings(&app)
         .projects_dir
-        .filter(|path| path.is_dir())
+        .filter(|path| cfg!(desktop) && path.is_dir())
         .unwrap_or_else(|| built_in_projects_dir(&app));
     let _ = fs::create_dir_all(&dir);
     dir
@@ -1886,21 +1934,28 @@ mod tests {
     /// Hand-rolled, so checked against the vectors in RFC 4648 — including the
     /// two padded lengths, which are what an off-by-one gets wrong.
     #[test]
-    fn base64_matches_the_standard() {
-        assert_eq!(base64(b""), "");
-        assert_eq!(base64(b"f"), "Zg==");
-        assert_eq!(base64(b"fo"), "Zm8=");
-        assert_eq!(base64(b"foo"), "Zm9v");
-        assert_eq!(base64(b"foob"), "Zm9vYg==");
-        assert_eq!(base64(b"fooba"), "Zm9vYmE=");
-        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    fn a_phones_projects_go_where_other_apps_can_reach_them() {
+        assert_eq!(
+            shared_documents(Path::new(
+                "/storage/emulated/0/Android/data/io.github.x/files/Documents"
+            )),
+            Some(PathBuf::from("/storage/emulated/0/Documents"))
+        );
+        assert_eq!(shared_documents(Path::new("/home/me/Documents")), None);
     }
 
     #[test]
-    fn base64_covers_the_whole_byte_range() {
-        // The high bytes of a PNG are where a sign error would show up.
-        assert_eq!(base64(&[0xff, 0xfe, 0xfd]), "//79");
-        assert_eq!(base64(&[0x00, 0x00, 0x00]), "AAAA");
+    fn a_picture_arrives_whole_however_it_was_sent() {
+        use tauri::ipc::InvokeBody;
+        let picture = vec![0xff, 0xd8, 0x00, 0x7f];
+        for body in [
+            InvokeBody::Raw(picture.clone()),
+            InvokeBody::Json(serde_json::json!({ "base64": "/9gAfw==" })),
+            InvokeBody::Json(serde_json::json!([0xff, 0xd8, 0x00, 0x7f])),
+        ] {
+            assert_eq!(picture_bytes(&body).expect("should decode").as_ref(), picture);
+        }
+        assert!(picture_bytes(&InvokeBody::Json(serde_json::json!({}))).is_err());
     }
 
     fn scratch(label: &str) -> PathBuf {

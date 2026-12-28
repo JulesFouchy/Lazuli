@@ -70,9 +70,7 @@ pub fn settled(stamp: Option<SystemTime>, read_at: SystemTime) -> bool {
 ///
 /// The cache is what keeps a rescan affordable at a thousand-plus entries. A
 /// folder that has not been touched since the last scan costs two `stat`s and
-/// nothing else: no file read, no directory listing, no YAML parse. That
-/// matters most where a directory listing is not a syscall but a round trip
-/// into another process — see `ideas/mobile-storage.md`.
+/// nothing else: no file read, no directory listing, no YAML parse.
 ///
 /// It is a cache and not an authority. Every entry in it is checked against the
 /// disk before it is used, and throwing the whole thing away only costs time.

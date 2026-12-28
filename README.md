@@ -41,7 +41,7 @@ Lazuli does not sync anything itself. A project is a folder, so it goes wherever
 
 - **Your own computers:** Dropbox, OneDrive, iCloud Drive, Google Drive for Desktop or Syncthing. Put the project folder inside the synced folder and open it from there with **Add project…**.
 - **Other people:** a shared folder in any of those, or a git repository. A journal kept in the repository of the project it is about is the natural case — commit and pull it like any other file. Commit `.lazuli-thumbs/` and `.lazuli-trash/` too: the trash is how another checkout learns that an entry was deleted.
-- **A phone:** not yet. See [ideas/mobile-storage.md](ideas/mobile-storage.md).
+- **An Android phone:** projects are in `Documents/Lazuli`, which any syncer that writes to a folder can keep in step — Syncthing or FolderSync, say. It is not released yet.
 
 What Lazuli does is stay correct while something else moves the files:
 
@@ -111,15 +111,23 @@ Once it publishes, every install picks the new version up on its own: downloaded
 
 ### What the repository needs, once
 
-Three secrets on this repo, under Settings → Secrets and variables → Actions:
+Five secrets on this repo, under Settings → Secrets and variables → Actions:
 
 | Secret | What |
 | --- | --- |
 | `RELEASES_TOKEN` | A fine-grained PAT scoped to `lazuli-releases` with **Contents: read and write**. The workflow's own token cannot write to another repository. |
 | `TAURI_SIGNING_PRIVATE_KEY` | The contents of `~/.tauri/lazuli.key`. |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Empty, as the key was generated without one. The secret still has to exist. |
+| `ANDROID_KEYSTORE_BASE64` | `~/.tauri/lazuli-android.jks`, in base64. |
+| `ANDROID_KEYSTORE_PASSWORD` | The contents of `~/.tauri/lazuli-android.password`. |
 
 **Back up `~/.tauri/lazuli.key` somewhere that is not this machine.** It is the only thing that can sign an update Lazuli will accept. Lose it and every existing install is stranded on its current version for good — there is no recovery, only asking each user to download and reinstall by hand. The matching public key is in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json), baked into every build, and changing it is exactly the break just described.
+
+**Back up `~/.tauri/lazuli-android.jks` and its password the same way.** Android installs an update only over an app signed with the same key, so losing it means everybody uninstalls and starts again. Their projects survive that; their tabs and settings do not.
+
+### An APK for Android
+
+`gh workflow run Android`, then download the artifact: a signed release APK. It is not part of a release yet.
 
 ## Why "Lazuli"
 

@@ -6,6 +6,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 import { plainText } from "./markdown";
+import { HAS_RAW_IPC } from "./platform";
 
 export interface ProjectMeta {
   name: string;
@@ -360,22 +361,43 @@ export const importImages = (entryId: string | null, sources: string[]) =>
  * The bytes go over as the request body, not as an argument. An argument is
  * JSON, and a four-megabyte photograph becomes sixteen megabytes of
  * comma-separated integers: built as a string here and parsed again there. A
- * phone's camera hands over three times as much as a webcam does.
+ * phone's camera hands over three times as much as a webcam does. Where there is
+ * no sending a body (see `HAS_RAW_IPC`), base64 is a third larger than the
+ * picture rather than four times.
  *
  * Which leaves the headers for everything else, and a header is ASCII — so the
  * name is percent-encoded, because `Été.jpg` is an ordinary thing to be given.
  */
-export const importImageBytes = (
+export const importImageBytes = async (
   entryId: string | null,
   filename: string,
-  bytes: Uint8Array,
+  picture: Blob,
 ) =>
-  invoke<string>("import_image_bytes", bytes, {
-    headers: {
-      "x-entry-id": entryId ?? "",
-      "x-filename": encodeURIComponent(filename),
+  invoke<string>(
+    "import_image_bytes",
+    HAS_RAW_IPC
+      ? new Uint8Array(await picture.arrayBuffer())
+      : { base64: await base64(picture) },
+    {
+      headers: {
+        "x-entry-id": entryId ?? "",
+        "x-filename": encodeURIComponent(filename),
+      },
     },
+  );
+
+/** Through a data URL, which the browser encodes natively. */
+function base64(picture: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve(url.slice(url.indexOf(",") + 1));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(picture);
   });
+}
 
 export const trashImage = (entryId: string | null, filename: string) =>
   invoke<void>("trash_image", { entryId, filename });

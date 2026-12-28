@@ -17,6 +17,7 @@ import { whileBusy } from "./busy";
 import { daysBetween, formatRealWorld } from "./dates";
 import { openModal } from "./modal";
 import { markdownInput, MARKDOWN_HINT_INLINE } from "./md-input";
+import { PROJECTS_LIVE_ANYWHERE } from "./platform";
 import { el, focusWhenActive, toastError } from "./ui";
 
 // --- creating a project ----------------------------------------------------
@@ -160,21 +161,23 @@ export function openNewProjectDialog(
         nameInput.node,
         el("p", { class: "hint", text: MARKDOWN_HINT_INLINE }),
       ),
-      el(
-        "div",
-        { class: "field" },
-        el("label", { text: "Location" }),
-        el(
-          "div",
-          { class: "row" },
-          locationInput,
-          el("button", {
-            class: "button",
-            text: "Browse…",
-            onclick: () => void browse(),
-          }),
-        ),
-      ),
+      PROJECTS_LIVE_ANYWHERE
+        ? el(
+            "div",
+            { class: "field" },
+            el("label", { text: "Location" }),
+            el(
+              "div",
+              { class: "row" },
+              locationInput,
+              el("button", {
+                class: "button",
+                text: "Browse…",
+                onclick: () => void browse(),
+              }),
+            ),
+          )
+        : null,
       el(
         "div",
         { class: "field" },

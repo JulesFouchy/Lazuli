@@ -42,6 +42,31 @@ export const HAS_WINDOW_CHROME = !MOBILE;
 export const HAS_OS_FILE_DROP = !MOBILE;
 
 /**
+ * Projects kept wherever the user likes.
+ *
+ * On a phone they are all in one folder, `Documents/Lazuli`, and whatever is in
+ * it is listed. So there is no folder to pick, no path worth showing, and
+ * nothing to forget: a project leaves the list by leaving the folder.
+ */
+export const PROJECTS_LIVE_ANYWHERE = !MOBILE;
+
+/**
+ * Pictures come from the phone's own gallery and camera app.
+ *
+ * Both are reached through an `<input type="file">`. The camera app takes a
+ * better photograph than a frame out of a preview would be.
+ */
+export const HAS_SYSTEM_PICTURES = MOBILE;
+
+/**
+ * Whether a command can be sent bytes as they are.
+ *
+ * Android's webview will not let the app read a request's body, so there Tauri
+ * sends everything as JSON, where bytes become a list of numbers.
+ */
+export const HAS_RAW_IPC = platform !== "android";
+
+/**
  * Back and forward as the pointing device's own gesture.
  *
  * The mouse's thumb buttons and a trackpad's sideways two-finger swipe. A

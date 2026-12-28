@@ -30,6 +30,8 @@ notify-debouncer-full = "0.4"
 # request body, so its name has to travel in a header, and a header is ASCII —
 # see `commands::import_image_bytes`.
 percent-encoding = "2"
+# Already in the tree through tauri.
+base64 = "0.22"
 # Already in the tree through tauri's `image-png`, which is PNG only; the extra
 # features are the formats a camera and a phone actually produce. Thumbnails
 # are decoded and re-encoded with it — see `thumbs.rs`.

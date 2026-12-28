@@ -78,6 +78,7 @@ import {
   HAS_MOUSE_HISTORY,
   HAS_OS_FILE_DROP,
   HAS_WINDOW_CHROME,
+  PROJECTS_LIVE_ANYWHERE,
 } from "./platform";
 import {
   adopt as adoptProfile,
@@ -89,6 +90,7 @@ import { openNewProjectDialog, openStartDateEditor } from "./project-setup";
 import { startTheme } from "./theme";
 import { openTrashDialog } from "./trash-view";
 import { displayedEntries, renderTimeline } from "./timeline";
+import { storageGranted, storageRequest } from "./storage-access";
 import { startTitlebar } from "./titlebar";
 import { clear, el, isEditing, toast, toastError } from "./ui";
 
@@ -230,6 +232,8 @@ function restoreNameEdit(edit: NameEdit | null): void {
 }
 
 function launchView(): HTMLElement {
+  if (!storageGranted()) return storageRequest(render);
+
   const view = el(
     "div",
     { class: "launch" },
@@ -241,11 +245,13 @@ function launchView(): HTMLElement {
         text: "New project…",
         onclick: () => newProject(),
       }),
-      el("button", {
-        class: "button",
-        text: "Add project…",
-        onclick: () => void addProject(),
-      }),
+      PROJECTS_LIVE_ANYWHERE
+        ? el("button", {
+            class: "button",
+            text: "Add project…",
+            onclick: () => void addProject(),
+          })
+        : null,
       el("span", { class: "launch__spacer" }),
       el("button", {
         class: "button button--ghost",
@@ -567,22 +573,26 @@ function projectRow(
         }),
       oncontextmenu: (event: Event) =>
         openContextMenu(event as MouseEvent, [
-          {
-            label: "Open in Explorer",
-            // The folder itself, not the folder selected in its parent: what
-            // you want from here is to be inside it.
-            run: () =>
-              void openPath(project.path).catch((err) =>
-                toastError("Could not open that folder", err),
-              ),
-          },
-          {
-            label: "Forget",
-            // Which of the two removals is which is the thing to be sure of
-            // before clicking, and neither label can carry it on its own.
-            hint: "Removes it from this list. The folder stays where it is.",
-            run: () => forgetListing(project),
-          },
+          ...(PROJECTS_LIVE_ANYWHERE
+            ? [
+                {
+                  label: "Open in Explorer",
+                  // The folder itself, not the folder selected in its parent:
+                  // what you want from here is to be inside it.
+                  run: () =>
+                    void openPath(project.path).catch((err) =>
+                      toastError("Could not open that folder", err),
+                    ),
+                },
+                {
+                  label: "Forget",
+                  // Which of the two removals is which is the thing to be sure
+                  // of before clicking, and neither label can carry it alone.
+                  hint: "Removes it from this list. The folder stays where it is.",
+                  run: () => forgetListing(project),
+                },
+              ]
+            : []),
           {
             label: "Delete",
             hint: "Moves the whole project folder into the trash, where it stays for thirty days.",
@@ -607,7 +617,9 @@ function projectRow(
       "div",
       { class: "recent__label" },
       el("div", { class: "recent__name" }, renderInline(project.name)),
-      el("div", { class: "recent__path", text: project.path }),
+      PROJECTS_LIVE_ANYWHERE
+        ? el("div", { class: "recent__path", text: project.path })
+        : null,
     ),
   );
   return row;
@@ -1655,7 +1667,11 @@ void listen<Project>("project-changed", (event) => {
 // killed outright the moment it is backgrounded, which is precisely when a
 // syncer runs. A settled project costs a stat per entry and emits nothing.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void rescanNow();
+  if (document.visibilityState !== "visible") return;
+  if (state.project) void rescanNow();
+  // The list too: a syncer may have brought a project, or Android's settings
+  // may just have granted the folder they are in.
+  else render();
 });
 
 // Files dragged in from Explorer arrive here, not through the DOM drop event.

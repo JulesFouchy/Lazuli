@@ -5,10 +5,11 @@
 // attempts that were kept. Nothing is removed except by an explicit delete.
 
 import { importImageBytes, importImages, showSmall, trashImage } from "./api";
-import { cameraAvailable, openCamera, stopCamera } from "./camera";
+import { cameraAvailable, openCamera, photoName, stopCamera } from "./camera";
 import { openContextMenu } from "./context-menu";
 import { fileStamp } from "./dates";
 import { imageKey, isDeleting, markDeleting, unmarkDeleting } from "./pending";
+import { HAS_SYSTEM_PICTURES } from "./platform";
 import { el, toast, toastError } from "./ui";
 
 export interface PickerOptions {
@@ -63,11 +64,17 @@ export function renderImagePicker(options: PickerOptions): HTMLElement {
       filenames.length > 0
         ? grid
         : el("p", { class: "hint", text: "No images yet." }),
-      // Nothing to offer on a machine with no camera at all.
-      ...(cameraAvailable() ? [takePhoto] : []),
+      ...(HAS_SYSTEM_PICTURES
+        ? [systemPictures(options)]
+        : // Nothing to offer on a machine with no camera at all.
+          cameraAvailable()
+          ? [takePhoto]
+          : []),
       el("p", {
         class: "hint",
-        text: "Drop images here, or paste one — a file, a screenshot, or a copied path. Every image you add is kept.",
+        text: HAS_SYSTEM_PICTURES
+          ? "Every image you add is kept."
+          : "Drop images here, or paste one — a file, a screenshot, or a copied path. Every image you add is kept.",
       }),
     );
   };
@@ -76,6 +83,50 @@ export function renderImagePicker(options: PickerOptions): HTMLElement {
   wireDrop(zone);
   openPicker = { zone, options };
   return zone;
+}
+
+/** The phone's camera app and its gallery. */
+function systemPictures(options: PickerOptions): HTMLElement {
+  return el(
+    "div",
+    { class: "row picker__sources" },
+    el("button", {
+      class: "button",
+      text: "Take a photo…",
+      onclick: () => askForPictures(options, { capture: "environment" }),
+    }),
+    el("button", {
+      class: "button",
+      text: "Choose from gallery…",
+      onclick: () => askForPictures(options, { multiple: "" }),
+    }),
+  );
+}
+
+/** The input being answered, held so it outlives the picker being repainted. */
+let asking: HTMLInputElement | null = null;
+
+function askForPictures(
+  options: PickerOptions,
+  attributes: { capture: string } | { multiple: string },
+): void {
+  const input = el("input", {
+    type: "file",
+    accept: "image/*",
+    ...attributes,
+  }) as HTMLInputElement;
+  asking = input;
+  input.addEventListener("change", () => {
+    asking = null;
+    void (async () => {
+      // One at a time: each one added becomes the chosen one, and the last
+      // should be the one that stays it.
+      for (const file of input.files ?? []) {
+        await addFile(file, options, "capture" in attributes ? photoName() : file.name);
+      }
+    })();
+  });
+  asking.click();
 }
 
 function thumbnail(filename: string, options: PickerOptions): HTMLElement {
@@ -178,7 +229,7 @@ document.addEventListener("paste", (event) => {
     // The note beside the picker must keep its own paste; this only claims the
     // event once there is an image in it to claim.
     event.preventDefault();
-    for (const file of files) void addPastedFile(file, openPicker.options);
+    for (const file of files) void addFile(file, openPicker.options, pastedName(file));
     return;
   }
 
@@ -225,19 +276,24 @@ const ROOTED_IMAGE =
  */
 const UNNAMED = /^image\.[a-z0-9]+$/i;
 
-async function addPastedFile(file: File, options: PickerOptions): Promise<void> {
+function pastedName(file: File): string {
   const extension = file.type.split("/")[1] ?? "png";
-  const filename =
-    file.name && !UNNAMED.test(file.name)
-      ? file.name
-      : `pasted-${fileStamp()}.${extension}`;
+  return file.name && !UNNAMED.test(file.name)
+    ? file.name
+    : `pasted-${fileStamp()}.${extension}`;
+}
+
+async function addFile(
+  file: File,
+  options: PickerOptions,
+  filename: string,
+): Promise<void> {
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const saved = await importImageBytes(options.entryId, filename, bytes);
+    const saved = await importImageBytes(options.entryId, filename, file);
     toast(`Added ${saved}`);
     options.onChanged();
   } catch (err) {
-    toastError("Could not save the pasted image", err);
+    toastError("Could not add that image", err);
   }
 }
 

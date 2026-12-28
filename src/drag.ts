@@ -52,6 +52,8 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
   // The left button only: a right-click is for the context menu, and the
   // middle one for nothing here.
   if (event.button !== 0) return;
+  // A finger moving over the list is scrolling it.
+  if (event.pointerType === "touch") return;
 
   const { node } = options;
   const parent = node.parentElement;
