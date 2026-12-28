@@ -217,6 +217,17 @@ function editorBody(
     return saving;
   };
 
+  // Write before closing: the debounce would otherwise still be holding the
+  // last few keystrokes. A note that could not be written keeps the form open,
+  // which is the only place it exists; Escape still closes.
+  const finish = () => {
+    const upTo = edits;
+    void saveNote().then(() => {
+      // Not a form opened since, when the write was slow and this one was closed.
+      if (savedEdits >= upTo && editor?.note === note) closeModal();
+    });
+  };
+
   const note = markdownInput({
     class: "input md-input--note",
     onInput: () => {
@@ -231,14 +242,9 @@ function editorBody(
       if (coarsePointer()) return;
       // An entry is a sentence, so Enter means "done" and Shift+Enter is the
       // escape hatch for the rare multi-line one — including the one that is a
-      // list. Write before closing: the debounce would otherwise still be
-      // holding the last few keystrokes. A note that could not be written keeps
-      // the form open, which is the only place it exists; Escape still closes.
+      // list.
       event.preventDefault();
-      const upTo = edits;
-      void saveNote().then(() => {
-        if (savedEdits >= upTo) closeModal();
-      });
+      finish();
     },
   });
   note.setValue(entry.text);
@@ -258,7 +264,22 @@ function editorBody(
         note.node,
       ),
       el("div", { class: "field" }, el("label", { text: t("Image") }), pickerHost),
-      el("div", { class: "field" }, el("label", { text: t("Date") }), dateInput),
+      el(
+        "div",
+        { class: "field" },
+        el("label", { text: t("Date") }),
+        el(
+          "div",
+          { class: "row" },
+          dateInput,
+          el("span", { class: "card__grow" }),
+          el("button", {
+            class: "button button--primary",
+            text: draft ? t("Create entry") : t("Update entry"),
+            onclick: finish,
+          }),
+        ),
+      ),
     ),
     fields: {
       id,

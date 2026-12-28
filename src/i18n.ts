@@ -126,6 +126,8 @@ const FRENCH = {
 
   // The entry editor and the viewer
   "This entry is gone.": "Cette entrée n’existe plus.",
+  "Create entry": "Créer l’entrée",
+  "Update entry": "Modifier l’entrée",
   Note: "Note",
   Date: "Date",
   Image: "Image",
