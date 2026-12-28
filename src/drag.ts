@@ -58,6 +58,8 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
   const pointer = event.pointerId;
 
   let ghost: HTMLElement | null = null;
+  /** Where the row was on screen when the drag began, which is the ghost's. */
+  let rect = new DOMRect();
   let scrolling = 0;
   let dragging = false;
   /** Allowed to become a drag: a finger has to have been held first. */
@@ -68,7 +70,7 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
   const scroller = scrollerOf(node);
 
   const start = (): void => {
-    const rect = node.getBoundingClientRect();
+    rect = node.getBoundingClientRect();
     ghost = node.cloneNode(true) as HTMLElement;
     ghost.classList.add("drag-ghost");
     ghost.style.width = `${rect.width}px`;
@@ -89,11 +91,18 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
 
     ghost.style.transform = `translate(${clientX - startX}px, ${clientY - startY}px)`;
 
-    // Past the middle of a neighbour is past that neighbour.
-    const others = options.items().filter((item) => item !== node);
-    const before = others.find((item) => {
+    // Past the middle of a neighbour is past that neighbour, and it is the
+    // edge of what is dragged that has to get there rather than the pointer: a
+    // card with a picture is most of a screen tall, and one held by its date
+    // would have to be carried all the way down the next.
+    const top = rect.top + clientY - startY;
+    const items = options.items();
+    const at = items.indexOf(node);
+    const before = items.find((item, index) => {
+      if (item === node) return false;
       const area = item.getBoundingClientRect();
-      return clientY < area.top + area.height / 2;
+      const edge = index < at ? top : top + rect.height;
+      return edge < area.top + area.height / 2;
     });
     parent.insertBefore(node, before ?? null);
   };
