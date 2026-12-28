@@ -1,6 +1,6 @@
 ## Triage
 
-- library of builtin free stock photos (for sport, art, life/friends, etc)
+- library of builtin free stock photos? (for sport, art, life/friends, etc)
 
 - we should also be able to use video instead of an image for an entry, and would be cool if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
 
