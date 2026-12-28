@@ -2,28 +2,21 @@
 
 - ctrl + scroll to zoom in/out when in project page to better see the whole timeline (and a popup you can click to reset zoom to normal) Maybe it just scales down the image, and when too small we switch to the mode where there is the small square image to the left, and the sentence to the right, which is a nice view mode in and of itself
 
-- we should also be able to use video instead of an image for an entry, and would call if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
+- we should also be able to use video instead of an image for an entry, and would be cool if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
 
 - web version
 
 - mcp, or at least a readme to explain the file/folder format so people can easily automate the creation of entries
 
-- button to clear from trash now
-
 - calendar view, with the image as the background of the calendar square
 
 - pouvoir recadrer une photo / choisir le mode de fit genre stretch, fit avec en background la photo blurée 
 
-- copy/cut/paste entries
-
-- make the UI juicy
-
-- tagline ideas : "tell your story/journey through pictures"? "Let pictures tell your journey"? "Pictures that tell your journey". "Hop là hop là, avec Lapis on se motive à avancer sur ses projets !" => c'est bien, le pitch de Lapis c'est que tu te motive à avancer et tu vois ton progrès. "Keep motivation to work on your projects, one day at a time"
+- move all my projects off of the repo, and sync them with git
 
 - release version 1.0
 - setup store to sell for 1€
-
-- move all my projects off of the repo, and sync them with drive
+- tagline ideas : "tell your story/journey through pictures"? "Let pictures tell your journey"? "Pictures that tell your journey". "Hop là hop là, avec Lapis on se motive à avancer sur ses projets !" => c'est bien, le pitch de Lapis c'est que tu te motive à avancer et tu vois ton progrès. "Keep motivation to work on your projects, one day at a time"
 
 ## Import initial projects
 
