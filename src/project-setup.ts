@@ -7,7 +7,7 @@ import { createProject, defaultProjectsDir, newProjectTarget } from "./api";
 import { whileBusy } from "./busy";
 import { t } from "./i18n";
 import { closeModal, openModal } from "./modal";
-import { markdownInput, MARKDOWN_HINT_INLINE } from "./md-input";
+import { markdownInput } from "./md-input";
 import { PROJECTS_LIVE_ANYWHERE } from "./platform";
 import { el, focusWhenActive, toastError } from "./ui";
 
@@ -44,12 +44,7 @@ export function openRenameDialog(
     body: el(
       "div",
       { class: "modal__body-inner" },
-      el(
-        "div",
-        { class: "field" },
-        nameInput.node,
-        el("p", { class: "hint", text: MARKDOWN_HINT_INLINE }),
-      ),
+      el("div", { class: "field" }, nameInput.node),
     ),
     foot: el(
       "div",
@@ -194,7 +189,6 @@ export function openNewProjectDialog(
         { class: "field" },
         el("label", { text: t("Name") }),
         nameInput.node,
-        el("p", { class: "hint", text: MARKDOWN_HINT_INLINE }),
       ),
       PROJECTS_LIVE_ANYWHERE
         ? el(

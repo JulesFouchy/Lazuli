@@ -203,7 +203,7 @@ impl ProjectStore {
         // An entry written under an id its author has since said is someone
         // they also are is theirs, and counted as theirs; see `same_as`.
         let every_author = authors::read_all(&self.root);
-        let entries = entries
+        let entries: Vec<_> = entries
             .into_iter()
             .map(|(_, mut entry)| {
                 if let Some(id) = &entry.author {
@@ -218,6 +218,7 @@ impl ProjectStore {
         Ok(Project {
             root: self.root.clone(),
             meta,
+            several_authors: Project::by_several(&entries),
             entries,
             cover_images,
             authors,
@@ -1162,6 +1163,33 @@ mod tests {
 
         let project = read_project(&dir.0).expect("should read");
         assert_eq!(project.entries[0].author.as_deref(), Some("author-1"));
+    }
+
+    #[test]
+    fn a_project_is_by_several_people_once_two_of_them_have_entries() {
+        let dir = TempDir::new("several-authors");
+        create_project(&dir.0, "P").expect("should create");
+        let created = DateTime::parse_from_rfc3339("2026-06-10T09:00:00+02:00")
+            .expect("valid test timestamp");
+        let write = |author: Option<&str>| {
+            create_entry(&dir.0, date(2026, 6, 10), created, author).expect("should create");
+        };
+        let several = || read_project(&dir.0).expect("should read").several_authors;
+        assert!(!several());
+
+        // Neither a record with no entry nor an entry with no author counts.
+        write(Some("phone"));
+        write(None);
+        authors::publish(&dir.0, "phone", "Jules", None);
+        authors::publish(&dir.0, "laptop", "Jules", None);
+        assert!(!several());
+
+        write(Some("laptop"));
+        assert!(several());
+
+        // Two devices that turn out to be one person are one author.
+        authors::mark_same_as(&dir.0, "phone", "laptop");
+        assert!(!several());
     }
 
     #[test]

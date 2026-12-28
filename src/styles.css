@@ -81,8 +81,9 @@
 }
 
 /* Light is also the fallback when nothing has set a theme.
-   Both themes' `--bg` are repeated in `src-tauri/src/theme.rs`, which paints the
-   window with one of them before the page exists. Change them together, or the
+   Both themes' `--bg` are repeated in `src-tauri/src/theme.rs`, and light's in
+   Android's `SystemBars.kt`, which paint the window with one of them before the
+   page exists. Change them together, or the
    window will be a different colour from the page it is about to show. */
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -385,7 +386,6 @@ input {
  * invisible or a blob.
  */
 .recent__row--cover .recent__name,
-.recent__row--cover .recent__path,
 .banner--cover .banner__name {
   color: var(--on-photo);
   -webkit-text-stroke: var(--photo-stroke, 1.5px) var(--on-photo-outline);
@@ -724,22 +724,7 @@ input {
   font-weight: 600;
 }
 
-.recent__path {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl;
-  text-align: left;
-}
-
 .recent__row--cover .recent__name {
-  --photo-stroke: 1.5px;
-}
-
-.recent__row--cover .recent__path {
   --photo-stroke: 1.5px;
 }
 
@@ -1758,9 +1743,8 @@ body.dragging * {
   flex-wrap: wrap;
 }
 
-.camera__open,
-.picker__sources {
-  margin: 10px 0;
+.thumbs + .picker__sources {
+  margin-top: 14px;
 }
 
 .camera {

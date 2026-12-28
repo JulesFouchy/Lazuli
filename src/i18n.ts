@@ -97,8 +97,6 @@ const FRENCH = {
   // The project
   "Click to change the cover": "Cliquer pour changer la couverture",
   "Click to add a cover picture": "Cliquer pour ajouter une couverture",
-  "The project's name. Markdown works here":
-    "Le nom du projet. Le Markdown fonctionne ici",
   "New entry": "Nouvelle entrée",
   "Could not rename the project": "Impossible de renommer le projet",
   "Who wrote this": "Qui a écrit ceci",
@@ -126,11 +124,7 @@ const FRENCH = {
   "What happened today?": "Que s’est-il passé aujourd’hui ?",
   Note: "Note",
   Date: "Date",
-  "Images ({count})": "Images ({count})",
-  "Markdown: **bold**, *italic*, ~~struck~~, # titles, - lists and `code`":
-    "Markdown : **gras**, *italique*, ~~barré~~, # titres, - listes et `code`",
-  "Markdown: **bold**, *italic*, ~~struck~~ and `code`":
-    "Markdown : **gras**, *italique*, ~~barré~~ et `code`",
+  Image: "Image",
   "Bold (Ctrl+B)": "Gras (Ctrl+B)",
   "Italic (Ctrl+I)": "Italique (Ctrl+I)",
   "Strikethrough (Ctrl+Shift+X)": "Barré (Ctrl+Maj+X)",
@@ -150,10 +144,7 @@ const FRENCH = {
   // Pictures
   "Take a photo": "Prendre une photo",
   "Choose from gallery": "Choisir dans la galerie",
-  "No images yet.": "Aucune image pour l’instant.",
-  "Every image you add is kept.": "Toutes les images ajoutées sont gardées.",
-  "Drop images here, or paste one — a file, a screenshot, or a copied path. Every image you add is kept.":
-    "Déposez des images ici, ou collez-en une : un fichier, une capture d’écran ou un chemin copié. Toutes les images ajoutées sont gardées.",
+  "Choose a file": "Choisir un fichier",
   "{name} (chosen)": "{name} (choisie)",
   "{name} — click to choose": "{name} — cliquer pour choisir",
   "Nothing added: those files are not images Lazuli can show.":

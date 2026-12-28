@@ -45,7 +45,7 @@ export const HAS_OS_FILE_DROP = !MOBILE;
  * Projects kept wherever the user likes.
  *
  * On a phone they are all in one folder, `Documents/Lazuli`, and whatever is in
- * it is listed. So there is no folder to pick, no path worth showing, and
+ * it is listed. So there is no folder to pick, none worth opening, and
  * nothing to forget: a project leaves the list by leaving the folder.
  */
 export const PROJECTS_LIVE_ANYWHERE = !MOBILE;

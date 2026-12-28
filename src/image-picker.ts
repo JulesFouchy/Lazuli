@@ -49,35 +49,38 @@ export function renderImagePicker(options: PickerOptions): HTMLElement {
       grid.append(thumbnail(filename, options));
     }
 
-    const takePhoto = el("button", {
-      class: "button camera__open",
-      text: t("Take a photo"),
-      onclick: () =>
-        void openCamera(zone, {
-          entryId: options.entryId,
-          onChanged: options.onChanged,
-          // One shot, then the grid: the new picture is chosen, and the rescan
-          // that brings its thumbnail in is on its way.
-          onClosed: paint,
-        }),
-    });
+    const takePhoto = (): void => {
+      if (HAS_SYSTEM_PICTURES) {
+        askForPictures(options, { capture: "environment" });
+        return;
+      }
+      void openCamera(zone, {
+        entryId: options.entryId,
+        onChanged: options.onChanged,
+        // One shot, then the grid: the new picture is chosen, and the rescan
+        // that brings its thumbnail in is on its way.
+        onClosed: paint,
+      });
+    };
 
     zone.replaceChildren(
-      filenames.length > 0
-        ? grid
-        : el("p", { class: "hint", text: t("No images yet.") }),
-      ...(HAS_SYSTEM_PICTURES
-        ? [systemPictures(options)]
-        : // Nothing to offer on a machine with no camera at all.
-          cameraAvailable()
-          ? [takePhoto]
-          : []),
-      el("p", {
-        class: "hint",
-        text: HAS_SYSTEM_PICTURES
-          ? t("Every image you add is kept.")
-          : t("Drop images here, or paste one — a file, a screenshot, or a copied path. Every image you add is kept."),
-      }),
+      ...(filenames.length > 0 ? [grid] : []),
+      el(
+        "div",
+        { class: "row picker__sources" },
+        // Nothing to offer on a machine with no camera at all.
+        (HAS_SYSTEM_PICTURES || cameraAvailable()) &&
+          el("button", {
+            class: "button",
+            text: t("Take a photo"),
+            onclick: takePhoto,
+          }),
+        el("button", {
+          class: "button",
+          text: HAS_SYSTEM_PICTURES ? t("Choose from gallery") : t("Choose a file"),
+          onclick: () => askForPictures(options, { multiple: "" }),
+        }),
+      ),
     );
   };
   paint();
@@ -87,27 +90,10 @@ export function renderImagePicker(options: PickerOptions): HTMLElement {
   return zone;
 }
 
-/** The phone's camera app and its gallery. */
-function systemPictures(options: PickerOptions): HTMLElement {
-  return el(
-    "div",
-    { class: "row picker__sources" },
-    el("button", {
-      class: "button",
-      text: t("Take a photo"),
-      onclick: () => askForPictures(options, { capture: "environment" }),
-    }),
-    el("button", {
-      class: "button",
-      text: t("Choose from gallery"),
-      onclick: () => askForPictures(options, { multiple: "" }),
-    }),
-  );
-}
-
 /** The input being answered, held so it outlives the picker being repainted. */
 let asking: HTMLInputElement | null = null;
 
+/** Ask the system: a phone's camera app or gallery, or a desktop's file dialog. */
 function askForPictures(
   options: PickerOptions,
   attributes: { capture: string } | { multiple: string },

@@ -3,7 +3,7 @@
 import type { Project } from "./api";
 import { setProjectName, showSmall } from "./api";
 import { languageChoice, setLanguage, t, type LanguageChoice } from "./i18n";
-import { MARKDOWN_HINT_INLINE, markdownInput } from "./md-input";
+import { markdownInput } from "./md-input";
 import { openModal } from "./modal";
 import { profileSection } from "./profile";
 import {
@@ -296,7 +296,6 @@ function nameField(project: Project): { node: HTMLElement; save: () => void } {
       { class: "field" },
       el("label", { text: t("Project name") }),
       input.node,
-      el("p", { class: "hint", text: MARKDOWN_HINT_INLINE }),
     ),
     save,
   };

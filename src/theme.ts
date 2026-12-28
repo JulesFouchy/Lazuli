@@ -174,6 +174,11 @@ function remember(key: string, chosen: string, fallback: string): void {
   else localStorage.setItem(key, chosen);
 }
 
+/** The bands around the page on Android, from `SystemBars.kt`; absent anywhere else. */
+const systemBars = (
+  window as { LazuliBars?: { paint(colour: string, dark: boolean): void } }
+).LazuliBars;
+
 /** Put the stored appearance on the document, and keep it in step with the OS. */
 export function startTheme(): void {
   apply();
@@ -190,6 +195,7 @@ function apply(): void {
   root.dataset.theme = theme;
   const ground = background[theme];
   applyWindowTheme();
+  systemBars?.paint(ground, theme === "dark");
   const variables = {
     ...accentVariables(accent, theme),
     ...backgroundVariables(ground, theme),

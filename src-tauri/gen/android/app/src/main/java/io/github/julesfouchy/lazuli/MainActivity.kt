@@ -1,13 +1,10 @@
 package io.github.julesfouchy.lazuli
 
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Environment
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
@@ -15,13 +12,11 @@ class MainActivity : TauriActivity() {
   /** wry would walk the webview's own history, which the page does not use. */
   override val handleBackNavigation = false
 
+  private val bars = SystemBars(this)
+
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Light icons on the dark bands below, whatever theme the phone is in.
-    enableEdgeToEdge(
-      SystemBarStyle.dark(Color.TRANSPARENT),
-      SystemBarStyle.dark(Color.TRANSPARENT)
-    )
     super.onCreate(savedInstanceState)
+    bars.restore()
     keepClearOfTheSystemBars()
     if (savedInstanceState == null) clearOldCaptures()
   }
@@ -31,6 +26,7 @@ class MainActivity : TauriActivity() {
     // Android stretches the whole page at the end of a scroll, pictures included.
     webView.overScrollMode = View.OVER_SCROLL_NEVER
     webView.addJavascriptInterface(StorageAccess(this), "LazuliStorage")
+    webView.addJavascriptInterface(bars, "LazuliBars")
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
         // The page answers whether there was anything to go back from.
@@ -51,7 +47,6 @@ class MainActivity : TauriActivity() {
    */
   private fun keepClearOfTheSystemBars() {
     val content = findViewById<View>(android.R.id.content)
-    content.setBackgroundColor(Color.parseColor("#0b1020"))
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val taken = insets.getInsets(
         WindowInsetsCompat.Type.systemBars() or

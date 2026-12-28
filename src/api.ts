@@ -130,7 +130,7 @@ export const unclaimedAuthors = () => invoke<string[]>("unclaimed_authors");
 /** Every author in the open project but you, by id, asked about before or not. */
 export const otherAuthors = () => invoke<string[]>("other_authors");
 
-/** Whether any project on the list has an author who is not you. */
+/** Whether any project on the list has entries by more than one person. */
 export const hasSharedProject = () => invoke<boolean>("has_shared_project");
 
 /**
@@ -153,6 +153,8 @@ export interface Project {
    * on the timeline.
    */
   authors: Record<string, AuthorProfile>;
+  /** Whether the entries are by more than one person. */
+  several_authors: boolean;
 }
 
 /** A project as the launch screen lists it, without opening it. */

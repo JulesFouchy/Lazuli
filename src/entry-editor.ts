@@ -12,11 +12,7 @@ import { stopCamera } from "./camera";
 import { draftOf, ensureWritten, type Draft } from "./drafts";
 import { t } from "./i18n";
 import { renderImagePicker } from "./image-picker";
-import {
-  markdownInput,
-  MARKDOWN_HINT,
-  type MarkdownInput,
-} from "./md-input";
+import { markdownInput, type MarkdownInput } from "./md-input";
 import { closeModal, openModal, replaceModalBody } from "./modal";
 import { entryKey, markDeleting, unmarkDeleting } from "./pending";
 import { coarsePointer } from "./platform";
@@ -38,7 +34,6 @@ interface OpenEditor {
   id: string;
   dateInput: HTMLInputElement;
   note: MarkdownInput;
-  imagesLabel: HTMLElement;
   pickerHost: HTMLElement;
   /** What the picker was last drawn from, so it is rebuilt only when it changed. */
   pickerSignature: string;
@@ -149,9 +144,6 @@ export function refreshEntryEditor(id: string, context: EditorContext): void {
   const signature = pickerSignature(entry);
   if (signature !== editor.pickerSignature) {
     editor.pickerSignature = signature;
-    editor.imagesLabel.textContent = t("Images ({count})", {
-      count: entry.images.length,
-    });
     editor.pickerHost.replaceChildren(imagePicker(entry, context));
   }
 }
@@ -235,6 +227,9 @@ function editorBody(
     },
     onKeydown: (event) => {
       if (event.key !== "Enter" || event.shiftKey) return;
+      // A phone's keyboard has no Shift+Enter, so there Enter is a new line.
+      // Back and a tap outside close the form, and keep the note as well.
+      if (coarsePointer()) return;
       // An entry is a sentence, so Enter means "done" and Shift+Enter is the
       // escape hatch for the rare multi-line one — including the one that is a
       // list. Write before closing: the debounce would otherwise still be
@@ -249,9 +244,6 @@ function editorBody(
   });
   note.setValue(entry.text);
 
-  const imagesLabel = el("label", {
-    text: t("Images ({count})", { count: entry.images.length }),
-  });
   const pickerHost = el("div", {}, imagePicker(entry, context));
 
   return {
@@ -265,19 +257,14 @@ function editorBody(
         { class: "field" },
         el("label", { text: t("Note") }),
         note.node,
-        // Said here because the field is Markdown source rather than a
-        // formatting toolbar, so nothing else would say it. The field styles
-        // what it recognises as you type, which says the rest.
-        el("p", { class: "hint", text: MARKDOWN_HINT }),
       ),
-      el("div", { class: "field" }, imagesLabel, pickerHost),
+      el("div", { class: "field" }, el("label", { text: t("Image") }), pickerHost),
       el("div", { class: "field" }, el("label", { text: t("Date") }), dateInput),
     ),
     fields: {
       id,
       dateInput,
       note,
-      imagesLabel,
       pickerHost,
       pickerSignature: pickerSignature(entry),
       noteUnsaved: () => savedEdits !== edits,

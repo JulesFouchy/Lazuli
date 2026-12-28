@@ -31,18 +31,6 @@ import {
 } from "./markdown";
 import { el, toastError } from "./ui";
 
-/**
- * What a field says it accepts, written once so the fields cannot come to
- * promise different things. The shorter one is for a field that is one line,
- * where a title or a list has nowhere to go. In the order of the buttons in
- * `format-menu.ts`.
- */
-export const MARKDOWN_HINT =
-  t("Markdown: **bold**, *italic*, ~~struck~~, # titles, - lists and `code`");
-
-export const MARKDOWN_HINT_INLINE =
-  t("Markdown: **bold**, *italic*, ~~struck~~ and `code`");
-
 export interface MarkdownInputOptions {
   /**
    * The element to make editable. `div` unless something else is wanted for

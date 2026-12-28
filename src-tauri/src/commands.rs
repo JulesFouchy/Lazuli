@@ -1661,20 +1661,15 @@ pub fn other_authors(app: AppHandle, state: State<AppState>) -> CmdResult<Vec<St
     Ok(authors::others(authors::read_all(&root), mine.as_deref()))
 }
 
-/// Whether any listed project has an author who is not this user, which is when
-/// a name and a picture are worth asking for.
-///
-/// True before this user has written there too: a project somebody else shared
-/// is one to set a name for *before* the first entry. Their own second device
-/// counts until the two are joined, since joining them is done in Settings.
+/// Whether any listed project shows who wrote its entries, which is when a name
+/// and a picture are worth asking for.
 #[tauri::command]
 pub async fn has_shared_project(app: AppHandle) -> CmdResult<bool> {
     Ok(off_thread(move || {
-        let mine = read_settings(&app).author_id;
         Ok(library::read(&app)
             .projects()
             .iter()
-            .any(|root| !authors::others(authors::read_all(root), mine.as_deref()).is_empty()))
+            .any(|root| store::read_project(root).is_ok_and(|project| project.several_authors)))
     })
     .await?)
 }

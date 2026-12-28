@@ -17,7 +17,12 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - A message about something that went wrong inside Lazuli now says where, and the same line is kept in `panics.log` in Lazuli's own settings folder.
 - **Select some text and a bar of buttons comes up over it**: bold, italic, strikethrough, title, list and code, in every field that takes Markdown. A project's name is one line, so it has no title or list. A button that is lit takes its format off again. On a phone the bar is under the text, because the phone puts its own Cut and Copy above.
 - **Lazuli opens in its light theme** until you choose another. If you never touched the theme, yours changes too: Dark is in Settings.
-- **Settings asks for your name and picture only when somebody else writes in one of your projects.** Nobody sees them before that.
+- **Settings asks for your name and picture only when one of your projects has entries by more than one person.** Nobody sees them before that.
+- **On a phone, Enter starts a new line in a note.** It used to close the entry. Back, or a tap outside, closes it and keeps what you wrote.
+- **A button to choose an image file**, in an entry and for a cover. Dropping an image and pasting one work as before.
+- On Android, the bands behind the status and navigation bars follow the theme.
+- Clicking the cover beside a project's name opens the covers, rather than putting the cursor in the name.
+- Fewer words on screen: the reminders of Markdown's syntax, the instructions under the images and their count are gone, and the projects list shows names without their folders.
 - The New project form no longer tells you to give a name, or which folder it is about to create. It speaks up only when something is in the way.
 - On a phone, the menu a long press opens is aligned to the left, and New project sits in the middle of the screen.
 - **Swipe a message away on a phone**, to the left or to the right, rather than waiting for it to go. Let go before it has moved far and it slides back.

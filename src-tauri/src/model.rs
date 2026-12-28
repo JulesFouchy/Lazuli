@@ -148,12 +148,27 @@ pub struct Project {
     /// Every author with a record in this project, by id: what an entry's
     /// `author` is looked up in.
     ///
-    /// Not a count of who writes here. A record can belong to somebody with no
-    /// entry on the timeline, so whether to show names is asked of the entries.
+    /// Not a count of who writes here: that is `several_authors`.
     pub authors: HashMap<String, authors::Profile>,
+    /// Whether the entries are by more than one person, which is when the cards
+    /// say who wrote them and Settings asks for a name. See
+    /// [`Project::by_several`].
+    pub several_authors: bool,
 }
 
 impl Project {
+    /// Whether these entries are by more than one person.
+    ///
+    /// Asked of the entries and not of the records in `authors/`: a record can
+    /// belong to somebody who only changed their name with the project open,
+    /// and it outlives the last entry they wrote. An entry from before authors
+    /// were recorded says nothing about who wrote it.
+    pub fn by_several(entries: &[Entry]) -> bool {
+        let mut authors = entries.iter().filter_map(|entry| entry.author.as_ref());
+        let first = authors.next();
+        authors.any(|author| Some(author) != first)
+    }
+
     /// Build an [`Entry`] from its parts, deriving the journal-day fields.
     /// `day_one` is the day of the project's earliest entry.
     pub fn make_entry(

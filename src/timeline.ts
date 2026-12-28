@@ -65,7 +65,9 @@ export function renderTimeline(
     else days.push([entry]);
   }
 
-  const showAuthors = hasSeveralAuthors(entries);
+  // A journal one person keeps is not a list of who did what, and a name on
+  // every card of it would be noise the whole way down.
+  const showAuthors = project.several_authors;
   const pieces: HTMLElement[] = [];
   days.forEach((day, index) => {
     if (index > 0) {
@@ -174,25 +176,6 @@ function gapConnector(days: number): HTMLElement {
     el("div", { class: "gap__rule" }),
     el("span", { text: formatGap(days) }),
   );
-}
-
-/**
- * Whether these entries are by more than one person, which is when each card
- * says who wrote it.
- *
- * A journal one person keeps is not a list of who did what, and a name on every
- * card of it would be noise the whole way down. The moment somebody else writes
- * here it stops being noise and starts being the point.
- *
- * Asked of the entries and not of `project.authors`: a record there can belong
- * to somebody who only changed their name with the project open, and it outlives
- * the last entry they wrote.
- */
-function hasSeveralAuthors(entries: Entry[]): boolean {
-  const authors = new Set(entries.map((entry) => entry.author));
-  // An entry from before authors were recorded says nothing about who wrote it.
-  authors.delete(null);
-  return authors.size > 1;
 }
 
 /**

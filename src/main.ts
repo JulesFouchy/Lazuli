@@ -217,7 +217,7 @@ function launchView(): HTMLElement {
       }),
       PROJECTS_LIVE_ANYWHERE
         ? el("button", {
-            class: "button",
+            class: "button button--ghost",
             text: t("Import project"),
             onclick: () => void importProject(),
           })
@@ -316,6 +316,11 @@ function projectRow(project: ListedProject, list: HTMLElement): HTMLElement {
             label: t("Change cover"),
             run: () => void changeListedCover(project),
           },
+          {
+            label: t("Restore deleted items"),
+            hint: t("Entries and pictures deleted in the last thirty days."),
+            run: () => openTrashDialog(project.path, render),
+          },
           ...(PROJECTS_LIVE_ANYWHERE
             ? [
                 {
@@ -336,11 +341,6 @@ function projectRow(project: ListedProject, list: HTMLElement): HTMLElement {
                 },
               ]
             : []),
-          {
-            label: t("Restore deleted items"),
-            hint: t("Entries and pictures deleted in the last thirty days."),
-            run: () => openTrashDialog(project.path, render),
-          },
           {
             label: t("Delete"),
             hint: t("Moves the whole project folder into the trash, where it stays for thirty days."),
@@ -365,9 +365,6 @@ function projectRow(project: ListedProject, list: HTMLElement): HTMLElement {
       "div",
       { class: "recent__label" },
       el("div", { class: "recent__name" }, renderInline(project.name)),
-      PROJECTS_LIVE_ANYWHERE
-        ? el("div", { class: "recent__path", text: project.path })
-        : null,
     ),
   );
   return row;
@@ -449,7 +446,8 @@ function banner(project: Project): HTMLElement {
   name.showInstead(renderInline(project.meta.name));
 
   const nameField = name.node;
-  nameField.title = t("The project's name. Markdown works here");
+  // Empty rather than absent, or it would show the banner's, about the cover.
+  nameField.title = "";
   nameField.addEventListener("click", (event) => event.stopPropagation());
   nameInput = name;
 
@@ -461,6 +459,14 @@ function banner(project: Project): HTMLElement {
         ? t("Click to change the cover")
         : t("Click to add a cover picture"),
       onclick: () => openHere({ kind: "cover" }),
+      // A press beside editable text puts the caret in it, however far off it
+      // lands, so only one on the name itself may. Leaving the name is then
+      // ours to do as well.
+      onmousedown: (event: Event) => {
+        if (nameField.contains(event.target as Node)) return;
+        event.preventDefault();
+        nameField.blur();
+      },
     },
     cover
       ? // The picture itself: the banner is as wide as the window, which is

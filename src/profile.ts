@@ -25,7 +25,7 @@ import { el, settled, toast, toastError } from "./ui";
 /** What the last read said, so Settings paints without waiting for a call. */
 let known: MyProfile | null = null;
 
-/** Whether anybody shares a project with you, as of the last time it was asked. */
+/** Whether any project shows who wrote its entries, as of the last time it was asked. */
 let sharing = false;
 
 /** Repaints the section on screen, while there is one. */
