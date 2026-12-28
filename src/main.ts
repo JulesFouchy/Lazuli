@@ -10,28 +10,21 @@ import type {
   Entry,
   ListedProject,
   Project,
-  ProjectTab,
-  Slot,
 } from "./api";
 import {
-  addProject as fileProject,
-  addTab,
+  addProject,
   assetUrl,
   claimAuthor,
   createEntry,
   defaultProjectsDir,
-  deleteTab,
   forgetProject,
+  listedProjects,
   moveProject,
-  moveTab,
   openProject,
-  projectTabs,
-  renameTab,
   rescanNow,
   resolveConflict,
   restoreListing,
   restoreProject,
-  restoreTab,
   setProjectName,
   setSortOrder,
   showSmall,
@@ -47,7 +40,7 @@ import {
   openContextMenu,
 } from "./context-menu";
 import { adoptDateFormat, onDateFormatChange } from "./dates";
-import { beginDrag, type DropZone } from "./drag";
+import { beginDrag } from "./drag";
 import {
   announceDeletion,
   deleteEntry,
@@ -126,11 +119,11 @@ function adopt(project: Project): void {
   adoptDateFormat(project.meta.date_format);
 }
 
-/** The tabs as last read, so redrawing the launch screen is instant. */
-let knownTabs: ProjectTab[] | null = null;
+/** The project list as last read, so redrawing the launch screen is instant. */
+let knownProjects: ListedProject[] | null = null;
 
 /** How many reads have been asked for, so a stale answer can be spotted. */
-let tabsAsked = 0;
+let listsAsked = 0;
 
 /**
  * Read the project list into the cache. The newest read asked for wins.
@@ -140,37 +133,10 @@ let tabsAsked = 0;
  * older answer landing last puts a row back in the cache that the newer one
  * knows is gone, and the next paint shows it.
  */
-async function readTabs(): Promise<void> {
-  const asked = ++tabsAsked;
-  const tabs = await whileBusy(projectTabs());
-  if (asked === tabsAsked) knownTabs = tabs;
-}
-
-/** Which tab the launch screen is showing, remembered between launches. */
-const ACTIVE_TAB_KEY = "lazuli.tab";
-
-let activeTab = Number(localStorage.getItem(ACTIVE_TAB_KEY) ?? 0) || 0;
-
-function showTab(index: number): void {
-  activeTab = index;
-  try {
-    localStorage.setItem(ACTIVE_TAB_KEY, String(index));
-  } catch {
-    // A webview with storage turned off still gets to change tabs; it just
-    // starts on the first one next time.
-  }
-  render();
-}
-
-/**
- * The tab being shown, clamped to one that exists.
- *
- * The stored index can outlive the tab it named — one deleted in this session,
- * or a `projects.json` edited by hand — and a launch screen showing nothing
- * because it is looking at tab 4 of 2 is the worst way to find that out.
- */
-function currentTab(tabs: ProjectTab[]): number {
-  return Math.min(Math.max(activeTab, 0), Math.max(tabs.length - 1, 0));
+async function readProjects(): Promise<void> {
+  const asked = ++listsAsked;
+  const projects = await whileBusy(listedProjects());
+  if (asked === listsAsked) knownProjects = projects;
 }
 
 /**
@@ -185,10 +151,8 @@ let dragging = false;
 // --- rendering -----------------------------------------------------------
 
 function render(): void {
-  // A drag moves the rows in the DOM by hand, and a tab being named is a field
-  // that only exists there. Both are undone by a repaint from underneath, and
-  // both end by rendering themselves.
-  if (dragging || namingTab) return;
+  // The end of the drag renders by itself.
+  if (dragging) return;
   const editing = captureNameEdit();
   clear(root);
   root.append(state.project ? projectView(state.project) : launchView());
@@ -247,8 +211,8 @@ function launchView(): HTMLElement {
       PROJECTS_LIVE_ANYWHERE
         ? el("button", {
             class: "button",
-            text: t("Add project…"),
-            onclick: () => void addProject(),
+            text: t("Import project…"),
+            onclick: () => void importProject(),
           })
         : null,
       el("span", { class: "launch__spacer" }),
@@ -258,60 +222,24 @@ function launchView(): HTMLElement {
     ),
   );
 
-  // The + is outside the tabs themselves so that a tab dragged to the end lands
-  // before it and not after it.
-  const tabsBox = el("div", { class: "tabs" });
-  const strip = el(
-    "div",
-    { class: "launch__strip" },
-    tabsBox,
-    el("button", {
-      class: "launch__add",
-      text: "+",
-      title: t("New tab"),
-      onclick: () => startNewTab(tabsBox),
-    }),
-  );
   const list = el("div", { class: "recent" });
-  view.append(strip, list);
+  view.append(list);
 
-  /** The tabs as drop targets, read from the DOM so a repaint cannot stale them. */
-  const zones = (path: string, showing: number): DropZone[] =>
-    [...tabsBox.querySelectorAll<HTMLElement>(".tab")].map((node, index) => ({
-      node,
-      // Dropping a project on the tab it is already in is not a move, and a
-      // tab that lights up for it would be promising one.
-      live: index !== showing,
-      // Filed at the top, which is where a project added or created while
-      // looking at a tab goes too.
-      onDrop: () => relocate(path, { tab: index, index: 0 }),
-    }));
-
-  const paint = (tabs: ProjectTab[]) => {
-    const showing = currentTab(tabs);
-    tabsBox.replaceChildren(
-      ...tabs.map((_, index) => tabButton(tabs, index, showing, tabsBox)),
-    );
-
-    const rows = (tabs[showing]?.projects ?? []).filter(
+  const paint = (projects: ListedProject[]) => {
+    const rows = projects.filter(
       (project) => !isDeleting(projectKey(project.path)),
     );
     for (const { at, project } of reappearing.values()) {
       // The list it is waiting for can arrive before the undo that asked for
       // it has finished, and one row is wanted, not two.
-      if (at.tab !== showing) continue;
       if (rows.some((row) => row.path === project.path)) continue;
-      rows.splice(Math.min(at.index, rows.length), 0, project);
+      rows.splice(Math.min(at, rows.length), 0, project);
     }
     list.className = rows.length === 0 ? "empty" : "recent";
     list.replaceChildren(
       ...(rows.length === 0
-        ? [el("p", { text: emptyMessage(tabs) })]
-        : rows.map((project) =>
-            projectRow(project, list, showing, () =>
-              zones(project.path, showing),
-            ),
-          )),
+        ? [el("p", { text: t("Nothing opened yet.") })]
+        : rows.map((project) => projectRow(project, list))),
     );
   };
 
@@ -319,12 +247,12 @@ function launchView(): HTMLElement {
   // list is a round trip, and without this every redraw of this screen —
   // including the one that hides a project being deleted — showed an empty
   // list for a frame first.
-  if (knownTabs) paint(knownTabs);
-  void readTabs()
-    // Left alone for the same reasons `render` leaves it alone: this answer can
-    // land after a double-click has already turned a tab into a field.
+  if (knownProjects) paint(knownProjects);
+  void readProjects()
+    // Left alone for the same reason `render` leaves it alone: this answer can
+    // land after a drag has started.
     .then(() => {
-      if (!dragging && !namingTab) paint(knownTabs ?? []);
+      if (!dragging) paint(knownProjects ?? []);
     })
     // Without this a failure leaves the screen looking like a first run. It
     // happens: the window can be up and asking before the backend is ready.
@@ -332,208 +260,6 @@ function launchView(): HTMLElement {
 
   return view;
 }
-
-/** What an empty tab says, which is not the same thing on a first run. */
-function emptyMessage(tabs: ProjectTab[]): string {
-  return tabs.length < 2
-    ? t("Nothing opened yet.")
-    : t("Nothing filed here yet. Drag a project onto this tab.");
-}
-
-// --- the tabs --------------------------------------------------------------
-//
-// A tab is filing and only filing: it holds paths and nothing on disk knows
-// about it, so deleting one moves no folders and renaming one touches no
-// project. The first tab cannot be deleted, because it is where a project with
-// nowhere else to go lands — which tab that is follows the strip, so dragging
-// another to the front makes it the one that stays.
-
-function tabButton(
-  tabs: ProjectTab[],
-  index: number,
-  showing: number,
-  tabsBox: HTMLElement,
-): HTMLElement {
-  const tab = tabs[index];
-  const button = el("button", {
-    class: `tab${index === showing ? " tab--active" : ""}`,
-    // The name the first tab is born with is the app's until it is changed.
-    text: tab.name === "Projects" ? t("Projects") : tab.name,
-    // The second click of a double-click renames. Read off the click count
-    // rather than from a `dblclick` listener, because the first click redraws
-    // the strip and the second lands on another element.
-    onclick: (event: Event) =>
-      (event as MouseEvent).detail === 2
-        ? renameTabInPlace(button, tab, index)
-        : showTab(index),
-    onpointerdown: (event: Event) =>
-      beginDrag(event as PointerEvent, {
-        node: button,
-        items: () => [...tabsBox.querySelectorAll<HTMLElement>(".tab")],
-        axis: "x",
-        onDrop: (to) => {
-          if (to === index) return;
-          // The tab being looked at is the one that should still be looked at
-          // afterwards, whichever of them moved past it.
-          const moved = knownTabs?.splice(index, 1)[0];
-          if (moved) knownTabs?.splice(to, 0, moved);
-          activeTab =
-            showing === index
-              ? to
-              : showing > index && showing <= to
-                ? showing - 1
-                : showing < index && showing >= to
-                  ? showing + 1
-                  : showing;
-          void moveTab(index, to)
-            .catch((err) => toastError(t("Could not move that tab"), err))
-            .then(readTabs)
-            .catch(() => {})
-            .finally(render);
-        },
-        onStart: () => {
-          dragging = true;
-        },
-        onEnd: () => {
-          dragging = false;
-          render();
-        },
-      }),
-    oncontextmenu: (event: Event) =>
-      openContextMenu(event as MouseEvent, [
-        { label: t("Rename"), run: () => renameTabInPlace(button, tab, index) },
-        ...(index === 0
-          ? []
-          : [
-              {
-                label: t("Delete"),
-                // The label cannot say where the projects go, and t("Delete") on
-                // a tab holding a dozen of them reads like it takes them with
-                // it. It does not: a tab is filing and nothing else.
-                hint: t("Removes the tab. Its projects will be moved to the first tab"),
-                danger: true,
-                run: () => removeTab(tab, index),
-              },
-            ]),
-      ]),
-  });
-  return button;
-}
-
-/** Turn a tab into the field that renames it, in slot. */
-function renameTabInPlace(
-  button: HTMLElement,
-  tab: ProjectTab,
-  index: number,
-): void {
-  const field = el("input", {
-    class: "tab tab--field",
-    type: "text",
-    value: tab.name,
-    spellcheck: "false",
-  }) as HTMLInputElement;
-  namingTab = true;
-  button.replaceWith(field);
-  field.focus();
-  field.select();
-
-  let done = false;
-  const finish = (save: boolean): void => {
-    if (done) return;
-    done = true;
-    namingTab = false;
-    const name = field.value.trim();
-    if (!save || !name || name === tab.name) {
-      render();
-      return;
-    }
-    void renameTab(index, name)
-      .catch((err) => toastError(t("Could not rename that tab"), err))
-      .then(readTabs)
-      .catch(() => {})
-      .finally(render);
-  };
-
-  field.addEventListener("keydown", (event) => {
-    // The page's own shortcuts have no business in a field, and Escape here
-    // means this field rather than the screen.
-    event.stopPropagation();
-    if (event.key === "Enter") finish(true);
-    if (event.key === "Escape") finish(false);
-  });
-  field.addEventListener("blur", () => finish(true));
-}
-
-/** Add a tab, named before it exists so that giving up leaves nothing behind. */
-function startNewTab(tabsBox: HTMLElement): void {
-  if (namingTab) return;
-  const field = el("input", {
-    class: "tab tab--field",
-    type: "text",
-    placeholder: t("Tab name"),
-    spellcheck: "false",
-  }) as HTMLInputElement;
-  namingTab = true;
-  tabsBox.append(field);
-  field.focus();
-
-  let done = false;
-  const finish = (save: boolean): void => {
-    if (done) return;
-    done = true;
-    namingTab = false;
-    const name = field.value.trim();
-    if (!save || !name) {
-      render();
-      return;
-    }
-    void addTab(name)
-      .then((index) => {
-        activeTab = index;
-      })
-      .catch((err) => toastError(t("Could not add that tab"), err))
-      .then(readTabs)
-      .catch(() => {})
-      .finally(() => showTab(activeTab));
-  };
-
-  field.addEventListener("keydown", (event) => {
-    event.stopPropagation();
-    if (event.key === "Enter") finish(true);
-    if (event.key === "Escape") finish(false);
-  });
-  field.addEventListener("blur", () => finish(true));
-}
-
-/**
- * Delete a tab, its projects falling back to the first one.
- *
- * Undone from the toast like every other removal on this screen. Nothing on
- * disk is at stake, but a grouping of a dozen projects made by hand is worth
- * as much as the folders are, and this is the only way back to it.
- */
-function removeTab(tab: ProjectTab, index: number): void {
-  if (currentTab(knownTabs ?? []) === index) activeTab = Math.max(index - 1, 0);
-  const removed = deleteTab(index).catch((err) => {
-    toastError(t("Could not delete {name}", { name: tab.name }), err);
-    return null;
-  });
-  void removed.then(readTabs).catch(() => {}).finally(render);
-  offerUndo(t("Deleted the {name} tab", { name: tab.name }), () => {
-    void removed
-      .then((stored) => (stored ? restoreTab(index, stored) : null))
-      .catch((err) => toastError(t("Could not undo"), err))
-      .then(() => {
-        activeTab = index;
-      })
-      .then(readTabs)
-      .catch(() => {})
-      .finally(() => showTab(activeTab));
-  });
-}
-
-/** Whether a tab name is being typed, during which the screen is left alone. */
-let namingTab = false;
 
 // --- the project rows ------------------------------------------------------
 
@@ -545,16 +271,9 @@ let namingTab = false;
  * permanently next to the thing you actually came to click is one you
  * eventually hit by accident.
  *
- * It is also what is dragged: up and down to arrange the list, or onto a tab to
- * file it there. Which of the two a drag was is decided by where it ends, so
- * there is one gesture to learn rather than two.
+ * It is also what is dragged, up and down, to arrange the list.
  */
-function projectRow(
-  project: ListedProject,
-  list: HTMLElement,
-  showing: number,
-  zones: () => DropZone[],
-): HTMLElement {
+function projectRow(project: ListedProject, list: HTMLElement): HTMLElement {
   const row = el(
     "button",
     {
@@ -566,8 +285,7 @@ function projectRow(
         beginDrag(event as PointerEvent, {
           node: row,
           items: () => [...list.querySelectorAll<HTMLElement>(".recent__row")],
-          zones,
-          onDrop: (index) => relocate(project.path, { tab: showing, index }),
+          onDrop: (index) => relocate(project.path, index),
           onStart: () => {
             dragging = true;
           },
@@ -637,22 +355,15 @@ function projectRow(
  * sitting where the pointer dropped it, and a repaint from a list that has not
  * caught up would take it back for the length of a round trip.
  */
-function relocate(path: string, slot: Slot): void {
-  if (!path || !knownTabs) return;
-  let moving: ListedProject | undefined;
-  for (const tab of knownTabs) {
-    const at = tab.projects.findIndex((project) => project.path === path);
-    if (at < 0) continue;
-    moving = tab.projects.splice(at, 1)[0];
-    break;
-  }
-  if (!moving) return;
-  const target = knownTabs[Math.min(slot.tab, knownTabs.length - 1)];
-  target.projects.splice(Math.min(slot.index, target.projects.length), 0, moving);
+function relocate(path: string, index: number): void {
+  const at = indexOf(path);
+  if (!knownProjects || at < 0 || at === index) return;
+  const [moving] = knownProjects.splice(at, 1);
+  knownProjects.splice(index, 0, moving);
 
-  void moveProject(path, slot)
+  void moveProject(path, index)
     .catch((err) => toastError(t("Could not move that project"), err))
-    .then(readTabs)
+    .then(readProjects)
     .catch(() => {})
     .finally(render);
 }
@@ -856,20 +567,20 @@ const liveOffers: UndoOffer[] = [];
  * Add a project folder to the list, and stay on the launch screen.
  *
  * Pointing at a folder says where a project is, not that you want to be in it:
- * the row appears at the top of the tab on screen and is opened by the same
- * click as every other project.
+ * the row appears at the top of the list and is opened by the same click as
+ * every other project.
  */
-async function addProject(): Promise<void> {
+async function importProject(): Promise<void> {
   const chosen = await openDialog({
     directory: true,
-    title: t("Add a Lazuli project"),
+    title: t("Import a Lazuli project"),
     defaultPath: await defaultProjectsDir(),
   });
   if (typeof chosen !== "string") return;
   try {
-    await whileBusy(fileProject(chosen, { tab: activeTab, index: 0 }));
+    await whileBusy(addProject(chosen, 0));
   } catch (err) {
-    toastError(t("Could not add that folder"), err);
+    toastError(t("Could not import that folder"), err);
     return;
   }
   // Repaints from the cached list and then reads a fresh one; the new row
@@ -949,12 +660,12 @@ function offerUndo(message: string, undo: () => void): void {
  * undoes has even reached the trash, and the row should be back the
  * moment it is pressed rather than after two round trips.
  */
-const reappearing = new Map<string, { at: Slot; project: ListedProject }>();
+const reappearing = new Map<string, { at: number; project: ListedProject }>();
 
 /** Put a row back on screen at once, and do the real restore behind it. */
 function undoRemoval<Removed>(
   project: ListedProject,
-  at: Slot,
+  at: number,
   key: string,
   removal: Promise<Removed | null>,
   restore: (removed: Removed) => Promise<unknown>,
@@ -970,7 +681,7 @@ function undoRemoval<Removed>(
     // paint that stops holding it already has the row of its own. A restore
     // that failed drops it too — the toast has said so, and a row for a
     // project that is not there is worse than no row.
-    .then(readTabs)
+    .then(readProjects)
     .catch(() => {})
     .finally(() => {
       reappearing.delete(project.path);
@@ -987,22 +698,22 @@ function undoRemoval<Removed>(
  */
 function deleteProject(project: ListedProject): void {
   const key = projectKey(project.path);
-  const at = slotOf(project.path);
+  const at = Math.max(indexOf(project.path), 0);
   markDeleting(key);
   render();
 
   // Started, not awaited: the toast and the empty row both want to be there
   // before the move has finished.
   const deleted = trashProject(project.path).then(
-    (trashed) => trashed && { id: trashed.id, slot: trashed.slot ?? at },
+    (trashed) => trashed,
     (err) => {
       toastError(t("Could not delete {name}", { name: plainText(project.name) }), err);
       return null;
     },
   );
   offerUndo(t("Deleted {name}", { name: plainText(project.name) }), () =>
-    undoRemoval(project, at, key, deleted, ({ id, slot }) =>
-      restoreProject(project.path, id, slot),
+    undoRemoval(project, at, key, deleted, ({ id, index }) =>
+      restoreProject(project.path, id, index),
     ),
   );
   void deleted.then(() => stopHiding(key));
@@ -1097,45 +808,35 @@ async function askWhoYouAre(project: Project): Promise<void> {
 /** Drop a project from the list, leaving the folder where it is. */
 function forgetListing(project: ListedProject): void {
   const key = projectKey(project.path);
-  const at = slotOf(project.path);
+  const at = Math.max(indexOf(project.path), 0);
   markDeleting(key);
   render();
 
   const forgotten = forgetProject(project.path).then(
-    (slot) => slot ?? at,
+    (index) => index ?? at,
     (err) => {
       toastError(t("Could not forget {name}", { name: plainText(project.name) }), err);
       return null;
     },
   );
   offerUndo(t("Forgot {name}", { name: plainText(project.name) }), () =>
-    undoRemoval(project, at, key, forgotten, (slot) =>
-      restoreListing(project.path, slot),
+    undoRemoval(project, at, key, forgotten, (index) =>
+      restoreListing(project.path, index),
     ),
   );
   void forgotten.then(() => stopHiding(key));
 }
 
-/**
- * Where a project is in the list as last read.
- *
- * The fallback for the slot a removal reports back: a removal that failed
- * outright has no slot to give, and the row still has to go somewhere when
- * the undo puts it back.
- */
-function slotOf(path: string): Slot {
-  for (const [tab, entry] of (knownTabs ?? []).entries()) {
-    const index = entry.projects.findIndex((row) => row.path === path);
-    if (index >= 0) return { tab, index };
-  }
-  return { tab: currentTab(knownTabs ?? []), index: 0 };
+/** Where a project is in the list as last read, or -1. */
+function indexOf(path: string): number {
+  return (knownProjects ?? []).findIndex((project) => project.path === path);
 }
 
 /**
  * Stop hiding a row, once the list itself agrees about it.
  *
  * Dropping the key the moment the call returns is one paint too early:
- * `launchView` draws `knownTabs` before the fresh list has arrived, so a row
+ * `launchView` draws `knownProjects` before the fresh list has arrived, so a row
  * that is gone from the backend but still in that cache flashes back for the
  * length of one round trip. Reading the list first means the paint that follows
  * has nothing to flash. A row whose delete failed is still in the list and
@@ -1144,7 +845,7 @@ function slotOf(path: string): Slot {
 function stopHiding(key: string): void {
   // Not worth a toast: the paint below asks for the list again anyway, and the
   // only cost of a failure here is the flicker this avoids.
-  void readTabs()
+  void readProjects()
     .catch(() => {})
     .finally(() => {
       unmarkDeleting(key);
@@ -1514,7 +1215,7 @@ function showModal(modal: Modal): void {
       if (project) openCoverPicker(editorContext);
       break;
     case "new-project":
-      openNewProjectDialog(currentTab(knownTabs ?? []), projectCreated);
+      openNewProjectDialog(projectCreated);
       break;
     case "settings":
       openSettingsDialog(project ? plainText(project.meta.name) : null);

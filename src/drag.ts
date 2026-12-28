@@ -13,24 +13,12 @@
 
 import { closeContextMenu } from "./context-menu";
 
-/** Somewhere a row can be dropped that is not a place in its own list. */
-export interface DropZone {
-  node: HTMLElement;
-  /** Whether dropping here would do anything; a false one is not offered. */
-  live?: boolean;
-  onDrop: () => void;
-}
-
 export interface DragOptions {
   /** The element being dragged. It is moved within its own parent. */
   node: HTMLElement;
   /** The rows it is among, in the order they are shown, itself included. */
   items: () => HTMLElement[];
-  /** Which way the list runs. A strip of tabs is the horizontal one. */
-  axis?: "x" | "y";
-  /** Targets outside the list, such as the tabs. */
-  zones?: () => DropZone[];
-  /** Dropped in the list, at this index among the rows. */
+  /** Dropped, at this index among the rows. */
   onDrop: (index: number) => void;
   /** Called once the drag is real, which is after the threshold is passed. */
   onStart?: () => void;
@@ -48,10 +36,6 @@ const THRESHOLD = 5;
 
 /** The same for a finger, which is never quite still. */
 const TOUCH_THRESHOLD = 10;
-
-/** The ghost over a drop target: how far below the pointer, and how small. */
-const CHIP_OFFSET = 14;
-const CHIP_SCALE = 0.4;
 
 /** How close to the edge of the scroller the pointer pulls the list along. */
 const SCROLL_MARGIN = 64;
@@ -74,8 +58,6 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
   const pointer = event.pointerId;
 
   let ghost: HTMLElement | null = null;
-  let rect: DOMRect | null = null;
-  let zone: DropZone | null = null;
   let scrolling = 0;
   let dragging = false;
   /** Allowed to become a drag: a finger has to have been held first. */
@@ -86,7 +68,7 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
   const scroller = scrollerOf(node);
 
   const start = (): void => {
-    rect = node.getBoundingClientRect();
+    const rect = node.getBoundingClientRect();
     ghost = node.cloneNode(true) as HTMLElement;
     ghost.classList.add("drag-ghost");
     ghost.style.width = `${rect.width}px`;
@@ -103,59 +85,22 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
   };
 
   const place = (clientX: number, clientY: number): void => {
-    if (!ghost || !rect) return;
+    if (!ghost) return;
 
-    zone =
-      options.zones?.().find((candidate) => {
-        if (candidate.live === false) return false;
-        const area = candidate.node.getBoundingClientRect();
-        return (
-          clientX >= area.left &&
-          clientX <= area.right &&
-          clientY >= area.top &&
-          clientY <= area.bottom
-        );
-      }) ?? null;
-
-    for (const candidate of options.zones?.() ?? []) {
-      candidate.node.classList.toggle("drop-target", candidate === zone);
-    }
-
-    // Over a tab, the row is not going anywhere in this list, so it goes back
-    // to where it started rather than following the pointer to the top of it.
-    //
-    // The ghost shrinks to a card beside the pointer, because a row at full
-    // size is wider than the whole strip and covers the very tab it is being
-    // dropped on — the one thing that has to stay visible.
-    if (zone) {
-      ghost.style.transformOrigin = "0 0";
-      ghost.style.transform = `translate(${clientX - rect.left + CHIP_OFFSET}px, ${clientY - rect.top + CHIP_OFFSET}px) scale(${CHIP_SCALE})`;
-      parent.insertBefore(node, origin);
-      return;
-    }
-
-    ghost.style.transformOrigin = "";
     ghost.style.transform = `translate(${clientX - startX}px, ${clientY - startY}px)`;
 
-    // Past the middle of a neighbour is past that neighbour, measured along
-    // whichever way the list runs.
-    const along = options.axis === "x" ? clientX : clientY;
+    // Past the middle of a neighbour is past that neighbour.
     const others = options.items().filter((item) => item !== node);
     const before = others.find((item) => {
       const area = item.getBoundingClientRect();
-      return options.axis === "x"
-        ? along < area.left + area.width / 2
-        : along < area.top + area.height / 2;
+      return clientY < area.top + area.height / 2;
     });
     parent.insertBefore(node, before ?? null);
   };
 
   const autoScroll = (clientY: number): void => {
     cancelAnimationFrame(scrolling);
-    // Only a list that runs the same way the page scrolls. Dragging a tab
-    // along its strip has nothing to reach that is off the bottom, and the
-    // strip sits near enough the top of the page to be inside the margin.
-    if (!scroller || options.axis === "x") return;
+    if (!scroller) return;
     const area =
       scroller === document.scrollingElement
         ? new DOMRect(0, 0, window.innerWidth, window.innerHeight)
@@ -193,9 +138,9 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
         return;
       }
       closeContextMenu();
-      // Repainted out of the page between the press and the move — a tab
-      // name committed by the same press, say. There is nothing left to drag,
-      // and a capture on a detached node throws.
+      // Repainted out of the page between the press and the move — a fresh
+      // list landing, say. There is nothing left to drag, and a capture on a
+      // detached node throws.
       if (!node.isConnected) {
         finish(false);
         return;
@@ -221,9 +166,6 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
     ghost?.remove();
     node.classList.remove("drag-source");
     document.body.classList.remove("dragging");
-    for (const candidate of options.zones?.() ?? []) {
-      candidate.node.classList.remove("drop-target");
-    }
     if (node.hasPointerCapture(pointer)) node.releasePointerCapture(pointer);
 
     // The click that a pointerup brings with it would open the project that
@@ -236,11 +178,7 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
     setTimeout(() => window.removeEventListener("click", swallow, true));
 
     if (dropped) {
-      if (zone) {
-        zone.onDrop();
-      } else {
-        options.onDrop(options.items().indexOf(node));
-      }
+      options.onDrop(options.items().indexOf(node));
     } else {
       parent.insertBefore(node, origin);
     }

@@ -608,93 +608,11 @@ input {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 44px;
+  margin-bottom: 28px;
 }
 
 .launch__spacer {
   flex: 1;
-}
-
-/* --- the tabs ------------------------------------------------------------- */
-
-.launch__strip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 10px;
-}
-
-.tabs {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.tab {
-  max-width: 200px;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition:
-    background 120ms,
-    color 120ms;
-}
-
-.tab:hover {
-  background: var(--bg-raised-hover);
-  color: var(--text);
-}
-
-.tab--active {
-  background: var(--bg-raised);
-  color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-
-/* Renaming a tab, and naming a new one: the field stands where the tab does,
-   so the strip does not jump as it opens. */
-.tab--field {
-  min-width: 90px;
-  border: 1px solid var(--accent-line);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: var(--bg-raised);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.launch__add {
-  padding: 4px 9px;
-  border-radius: var(--radius-sm);
-  font-size: 15px;
-  line-height: 1;
-  color: var(--text-faint);
-  opacity: 0;
-  transition:
-    opacity 120ms,
-    background 120ms,
-    color 120ms;
-}
-
-/* On hover of the strip rather than of the button itself, which cannot be
-   hovered while it is invisible. Kept up while the keyboard is on it, so it
-   is reachable by Tab as well as by pointer. */
-.launch__strip:hover .launch__add,
-.launch__add:focus-visible {
-  opacity: 1;
-}
-
-.launch__add:hover {
-  background: var(--bg-raised-hover);
-  color: var(--text);
 }
 
 .recent {
@@ -776,7 +694,7 @@ input {
   --photo-stroke: 1.5px;
 }
 
-/* --- dragging a row or a tab ---------------------------------------------
+/* --- dragging a row ------------------------------------------------------
  *
  * The thing under the pointer is a copy: the original stays in the list and is
  * moved along it as the pointer passes each neighbour, which is what shows
@@ -807,13 +725,6 @@ body.dragging {
 
 body.dragging * {
   cursor: grabbing !important;
-}
-
-/* The tab a drop would file the project under. */
-.drop-target {
-  background: var(--accent-soft);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 
 .empty {
@@ -1992,12 +1903,6 @@ body.dragging * {
    way to discover something. The rest are feedback: on a touch device they
    either never fire or stick after a tap, which is cosmetic either way. */
 @media (hover: none) {
-  /* The strip's `+` for a new tab was invisible until the strip was hovered,
-     which on a touch screen is never. */
-  .launch__add {
-    opacity: 1;
-  }
-
   /* "Click to change the cover" is the only thing that says an empty banner is
      a button at all. */
   .banner__hint {
@@ -2060,7 +1965,6 @@ body.dragging * {
      picture out of the page. */
   .card,
   .recent__row,
-  .tab,
   .thumb {
     user-select: none;
   }

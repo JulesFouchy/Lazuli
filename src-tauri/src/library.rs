@@ -1,9 +1,8 @@
-//! The projects the launch screen lists, and the tabs they are filed under.
+//! The projects the launch screen lists.
 //!
 //! The one piece of state that is not in a project folder, because it is about
-//! the app rather than any one project. A project folder does not know which
-//! tab it is in — filing is the user's view of their own machine, and the same
-//! folder on a second machine may well belong somewhere else.
+//! the app rather than any one project: the same folder on a second machine may
+//! well sit somewhere else in the list.
 //!
 //! The order is the user's and nothing else touches it. Opening a project does
 //! not move it, and there is no cap on the list: both would quietly undo an
@@ -21,167 +20,123 @@ use crate::atomic;
 
 const LIBRARY_FILE: &str = "projects.json";
 
-/// The list as it was before tabs: a flat array of paths, most recently opened
+/// The list as it first was: a flat array of paths, most recently opened
 /// first. Read once, when there is no `projects.json` yet, and then left where
 /// it is — nothing is deleted without being asked for, and an old build reading
 /// it back is a better outcome than an old build finding nothing.
 const LEGACY_FILE: &str = "recent.json";
 
-/// What the first tab is called until it is renamed.
-const FIRST_TAB: &str = "Projects";
+/// The name of the one tab written, which only 0.4.0 and older show.
+const TAB_NAME: &str = "Projects";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct Tab {
-    pub name: String,
-    pub projects: Vec<PathBuf>,
+struct Tab {
+    name: String,
+    projects: Vec<PathBuf>,
     /// Fields this build does not know, carried through a rewrite untouched,
-    /// so that an older build filing a project cannot strip what a newer one
-    /// added to the tab.
+    /// so that an older build moving a project cannot strip what a newer one
+    /// added.
     #[serde(flatten)]
-    pub rest: serde_json::Map<String, serde_json::Value>,
+    rest: serde_json::Map<String, serde_json::Value>,
 }
 
+/// The list, in the shape `projects.json` has had since 0.4.0, which could file
+/// projects under several tabs and cannot read the file without them.
+///
+/// There is one list now, kept as the first tab; [`Library::tidy`] folds any
+/// others into it.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Library {
-    pub tabs: Vec<Tab>,
-    /// As [`Tab::rest`], for the list as a whole.
+    tabs: Vec<Tab>,
+    /// As [`Tab::rest`], for the file as a whole.
     #[serde(flatten)]
-    pub rest: serde_json::Map<String, serde_json::Value>,
-}
-
-/// Where a project sits: which tab, and where in it.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct Slot {
-    pub tab: usize,
-    pub index: usize,
+    rest: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Library {
-    /// The invariants every read and every write ends on.
-    ///
-    /// There is always a tab, because the first one is where anything with
-    /// nowhere else to go lands; and a project is in exactly one tab, because
-    /// a row in two places is a row that can be dragged away from itself.
+    fn holding(projects: Vec<PathBuf>) -> Library {
+        let mut library = Library {
+            tabs: vec![Tab {
+                name: TAB_NAME.to_string(),
+                projects,
+                ..Tab::default()
+            }],
+            ..Library::default()
+        };
+        library.tidy();
+        library
+    }
+
+    /// The invariants every read and every write ends on: there is exactly one
+    /// tab, holding every project there is, and each of them once.
     fn tidy(&mut self) {
         if self.tabs.is_empty() {
             self.tabs.push(Tab {
-                name: FIRST_TAB.to_string(),
+                name: TAB_NAME.to_string(),
                 ..Tab::default()
             });
         }
+        let others: Vec<PathBuf> = self
+            .tabs
+            .drain(1..)
+            .flat_map(|tab| tab.projects)
+            .collect();
+        let projects = &mut self.tabs[0].projects;
+        projects.extend(others);
         let mut seen = HashSet::new();
-        for tab in &mut self.tabs {
-            tab.projects.retain(|path| seen.insert(path.clone()));
-        }
+        projects.retain(|path| seen.insert(path.clone()));
     }
 
-    pub fn slot_of(&self, path: &Path) -> Option<Slot> {
-        self.tabs.iter().enumerate().find_map(|(tab, entry)| {
-            entry
-                .projects
-                .iter()
-                .position(|candidate| candidate == path)
-                .map(|index| Slot { tab, index })
-        })
+    /// Every project, in the user's order.
+    pub fn projects(&self) -> &[PathBuf] {
+        self.tabs.first().map_or(&[], |tab| &tab.projects)
     }
 
-    /// Take a project out of whichever tab holds it, saying where it was.
-    pub fn remove(&mut self, path: &Path) -> Option<Slot> {
-        let slot = self.slot_of(path)?;
-        self.tabs[slot.tab].projects.remove(slot.index);
-        Some(slot)
+    fn index_of(&self, path: &Path) -> Option<usize> {
+        self.projects().iter().position(|listed| listed == path)
     }
 
-    /// Put a project at a slot, taking it out of wherever it was first.
-    ///
-    /// Both ends of a drag go through here: moving a row within its tab and
-    /// moving it to another one differ only in the `tab` asked for.
-    pub fn insert(&mut self, path: PathBuf, slot: Slot) {
+    /// Take a project off the list, saying where it was.
+    pub fn remove(&mut self, path: &Path) -> Option<usize> {
+        let index = self.index_of(path)?;
+        self.tabs[0].projects.remove(index);
+        Some(index)
+    }
+
+    /// Put a project at an index, taking it out of wherever it was first.
+    pub fn insert(&mut self, path: PathBuf, index: usize) {
         self.remove(&path);
-        let tab = slot.tab.min(self.tabs.len() - 1);
-        let projects = &mut self.tabs[tab].projects;
-        let index = slot.index.min(projects.len());
-        projects.insert(index, path);
+        let projects = &mut self.tabs[0].projects;
+        projects.insert(index.min(projects.len()), path);
     }
 
     /// Make sure a project is listed, without moving one that already is.
     ///
     /// What opening a project does. A folder named on the command line has
-    /// never been filed, so it goes to the top of the first tab; one that is
-    /// already somewhere stays exactly where the user put it.
+    /// never been listed, so it goes to the top; one that is already somewhere
+    /// stays exactly where the user put it.
     pub fn ensure(&mut self, path: &Path) -> bool {
-        if self.slot_of(path).is_some() {
+        if self.index_of(path).is_some() {
             return false;
         }
-        self.tabs[0].projects.insert(0, path.to_path_buf());
+        self.insert(path.to_path_buf(), 0);
         true
     }
 
-    /// Follow a project whose folder has moved, keeping its slot.
+    /// Follow a project whose folder has moved, keeping its place.
     ///
-    /// Renaming a project renames its folder, and the row should not be
-    /// re-filed for it: the same project is in the same tab, at the same
-    /// height, under a different path.
+    /// Renaming a project renames its folder, and the row should not move for
+    /// it: the same project is at the same height, under a different path.
     pub fn replace_path(&mut self, old: &Path, new: PathBuf) {
-        match self.slot_of(old) {
-            Some(slot) => {
-                self.remove(&new);
-                // Re-read: removing `new` from elsewhere may have shifted it.
-                let slot = self.slot_of(old).unwrap_or(slot);
-                self.tabs[slot.tab].projects[slot.index] = new;
-            }
+        if old != new {
+            self.remove(&new);
+        }
+        match self.index_of(old) {
+            Some(index) => self.tabs[0].projects[index] = new,
             None => {
                 self.ensure(&new);
             }
         }
-    }
-
-    /// Add a tab at the end, returning where it landed.
-    pub fn add_tab(&mut self, name: String) -> usize {
-        self.tabs.push(Tab {
-            name,
-            ..Tab::default()
-        });
-        self.tabs.len() - 1
-    }
-
-    pub fn rename_tab(&mut self, index: usize, name: String) {
-        if let Some(tab) = self.tabs.get_mut(index) {
-            tab.name = name;
-        }
-    }
-
-    /// Remove a tab, sending whatever was filed under it to the first tab.
-    ///
-    /// The first tab itself cannot go: it is where everything homeless ends up,
-    /// so there has to be one. Which tab that is follows the strip rather than
-    /// being fixed to a particular tab — drag another one to the front and it
-    /// becomes the home, and the tab that used to be first can then be deleted
-    /// like any other.
-    pub fn remove_tab(&mut self, index: usize) -> Option<Tab> {
-        if index == 0 || index >= self.tabs.len() {
-            return None;
-        }
-        let tab = self.tabs.remove(index);
-        self.tabs[0].projects.extend(tab.projects.iter().cloned());
-        Some(tab)
-    }
-
-    /// Put a removed tab back where it was, projects and all.
-    pub fn insert_tab(&mut self, index: usize, tab: Tab) {
-        for path in &tab.projects {
-            self.remove(path);
-        }
-        let index = index.clamp(1, self.tabs.len());
-        self.tabs.insert(index, tab);
-    }
-
-    pub fn move_tab(&mut self, from: usize, to: usize) {
-        if from >= self.tabs.len() {
-            return;
-        }
-        let tab = self.tabs.remove(from);
-        self.tabs.insert(to.min(self.tabs.len()), tab);
     }
 }
 
@@ -197,12 +152,12 @@ static LIBRARY: Mutex<()> = Mutex::new(());
 
 /// The list on disk, or why it cannot be had.
 ///
-/// No `projects.json` is a first launch — or one from before tabs — and reads
-/// as whatever the flat list held. A file that is there and cannot be read or
-/// parsed is **not** that: read as empty, the next change would write the
-/// emptiness back over every tab the user had arranged. So it is an error,
-/// retried briefly because on Windows a file being renamed over is unopenable
-/// for the duration.
+/// No `projects.json` is a first launch — or one from before that file — and
+/// reads as whatever `recent.json` held. A file that is there and cannot be
+/// read or parsed is **not** that: read as empty, the next change would write
+/// the emptiness back over the user's whole list. So it is an error, retried
+/// briefly because on Windows a file being renamed over is unopenable for the
+/// duration.
 fn load(app: &AppHandle) -> anyhow::Result<Library> {
     use anyhow::Context;
 
@@ -211,9 +166,7 @@ fn load(app: &AppHandle) -> anyhow::Result<Library> {
     loop {
         let read = match fs::read_to_string(&path) {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                let mut library = from_legacy(app);
-                library.tidy();
-                return Ok(library);
+                return Ok(from_legacy(app));
             }
             read => read
                 .with_context(|| format!("reading {}", path.display()))
@@ -241,14 +194,10 @@ fn load(app: &AppHandle) -> anyhow::Result<Library> {
 /// one paint, which is harmless because nothing reads it this way and then
 /// writes it back.
 pub fn read(app: &AppHandle) -> Library {
-    load(app).unwrap_or_else(|_| {
-        let mut library = Library::default();
-        library.tidy();
-        library
-    })
+    load(app).unwrap_or_else(|_| Library::holding(Vec::new()))
 }
 
-/// Everything the flat recents list held, as a single tab.
+/// Everything `recent.json` held.
 fn from_legacy(app: &AppHandle) -> Library {
     let paths: Vec<PathBuf> = app
         .path()
@@ -258,14 +207,7 @@ fn from_legacy(app: &AppHandle) -> Library {
         .and_then(|path| fs::read_to_string(path).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
-    Library {
-        tabs: vec![Tab {
-            name: FIRST_TAB.to_string(),
-            projects: paths,
-            ..Tab::default()
-        }],
-        ..Library::default()
-    }
+    Library::holding(paths)
 }
 
 fn write(app: &AppHandle, library: &Library) {
@@ -285,7 +227,7 @@ fn write(app: &AppHandle, library: &Library) {
 ///
 /// A list that could not be read is not written: the change is made to a copy
 /// so the caller still gets an answer, and is lost, which is a thing the user
-/// can do again — where writing it would lose every tab they had.
+/// can do again — where writing it would lose every project they had listed.
 pub fn update<T>(app: &AppHandle, change: impl FnOnce(&mut Library) -> T) -> T {
     let _held = LIBRARY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let Ok(mut library) = load(app).inspect_err(|err| {
@@ -303,30 +245,19 @@ pub fn update<T>(app: &AppHandle, change: impl FnOnce(&mut Library) -> T) -> T {
 mod tests {
     use super::*;
 
+    fn paths(names: &[&str]) -> Vec<PathBuf> {
+        names.iter().map(PathBuf::from).collect()
+    }
+
     fn library() -> Library {
-        let mut library = Library {
-            tabs: vec![
-                Tab {
-                    name: "Projects".into(),
-                    projects: vec![PathBuf::from("/a"), PathBuf::from("/b")],
-                    ..Tab::default()
-                },
-                Tab {
-                    name: "Done".into(),
-                    projects: vec![PathBuf::from("/c")],
-                    ..Tab::default()
-                },
-            ],
-            ..Library::default()
-        };
-        library.tidy();
-        library
+        Library::holding(paths(&["/a", "/b", "/c"]))
     }
 
     #[test]
     fn a_field_a_newer_build_wrote_survives_a_rewrite() {
         let text = r#"{ "tabs": [ { "name": "Projects", "projects": [], "colour": "blue" } ], "pinned": ["/a"] }"#;
-        let library: Library = serde_json::from_str(text).expect("should parse");
+        let mut library: Library = serde_json::from_str(text).expect("should parse");
+        library.tidy();
         let back: serde_json::Value =
             serde_json::to_value(&library).expect("should serialise");
         assert_eq!(back["tabs"][0]["colour"], "blue");
@@ -334,65 +265,44 @@ mod tests {
     }
 
     #[test]
-    fn a_project_is_in_one_tab_only() {
-        let mut library = library();
-        library.insert(PathBuf::from("/a"), Slot { tab: 1, index: 0 });
-        assert_eq!(library.tabs[0].projects, vec![PathBuf::from("/b")]);
-        assert_eq!(
-            library.tabs[1].projects,
-            vec![PathBuf::from("/a"), PathBuf::from("/c")]
-        );
+    fn projects_filed_under_several_tabs_become_one_list() {
+        let text = r#"{ "tabs": [
+            { "name": "Projects", "projects": ["/a", "/b"] },
+            { "name": "Done", "projects": ["/c", "/a"] },
+            { "name": "Empty", "projects": [] },
+            { "name": "Later", "projects": ["/d"] }
+        ] }"#;
+        let mut library: Library = serde_json::from_str(text).expect("should parse");
+        library.tidy();
+        assert_eq!(library.projects(), paths(&["/a", "/b", "/c", "/d"]));
+        // Still a file 0.4.0 can open.
+        let back: serde_json::Value =
+            serde_json::to_value(&library).expect("should serialise");
+        assert_eq!(back["tabs"].as_array().map(Vec::len), Some(1));
+        assert_eq!(back["tabs"][0]["projects"][3], "/d");
     }
 
     #[test]
-    fn moving_a_row_down_its_own_tab_lands_where_asked() {
+    fn moving_a_row_down_lands_where_asked() {
         let mut library = library();
-        library.insert(PathBuf::from("/a"), Slot { tab: 0, index: 1 });
-        assert_eq!(
-            library.tabs[0].projects,
-            vec![PathBuf::from("/b"), PathBuf::from("/a")]
-        );
+        library.insert(PathBuf::from("/a"), 1);
+        assert_eq!(library.projects(), paths(&["/b", "/a", "/c"]));
     }
 
     #[test]
-    fn opening_a_filed_project_does_not_move_it() {
+    fn opening_a_listed_project_does_not_move_it() {
         let mut library = library();
         assert!(!library.ensure(Path::new("/c")));
-        assert_eq!(library.slot_of(Path::new("/c")).unwrap().tab, 1);
+        assert!(library.ensure(Path::new("/d")));
+        assert_eq!(library.projects(), paths(&["/d", "/a", "/b", "/c"]));
     }
 
     #[test]
     fn a_renamed_folder_keeps_its_place() {
         let mut library = library();
-        library.replace_path(Path::new("/c"), PathBuf::from("/c2"));
-        assert_eq!(library.tabs[1].projects, vec![PathBuf::from("/c2")]);
-    }
-
-    #[test]
-    fn a_deleted_tab_hands_its_projects_to_the_first() {
-        let mut library = library();
-        let gone = library.remove_tab(1).unwrap();
-        assert_eq!(library.tabs.len(), 1);
-        assert_eq!(
-            library.tabs[0].projects,
-            vec![
-                PathBuf::from("/a"),
-                PathBuf::from("/b"),
-                PathBuf::from("/c")
-            ]
-        );
-        library.insert_tab(1, gone);
-        assert_eq!(library.tabs[1].projects, vec![PathBuf::from("/c")]);
-        assert_eq!(
-            library.tabs[0].projects,
-            vec![PathBuf::from("/a"), PathBuf::from("/b")]
-        );
-    }
-
-    #[test]
-    fn the_first_tab_cannot_be_deleted() {
-        let mut library = library();
-        assert!(library.remove_tab(0).is_none());
-        assert_eq!(library.tabs.len(), 2);
+        library.replace_path(Path::new("/b"), PathBuf::from("/b2"));
+        assert_eq!(library.projects(), paths(&["/a", "/b2", "/c"]));
+        library.replace_path(Path::new("/c"), PathBuf::from("/a"));
+        assert_eq!(library.projects(), paths(&["/b2", "/a"]));
     }
 }

@@ -17,7 +17,7 @@ use crate::authors;
 use crate::conflicts;
 use crate::dates;
 use crate::lang::say;
-use crate::library::{self, Slot};
+use crate::library;
 use crate::model::{is_image, DateFormat, Project, ProjectMeta, SortOrder};
 use crate::paths::{folder_name_for, is_named_after, unique_path};
 use crate::store::{self, ProjectStore};
@@ -184,25 +184,20 @@ pub fn new_project_target(parent: PathBuf, folder: String) -> NewProjectTarget {
 /// only the frontend can strip the markers, so only the frontend can say what
 /// the folder is called. Sanitising it for the filesystem still happens here,
 /// so the path is the one [`new_project_target`] previewed from the same string.
-///
-/// `tab` is the tab that was on screen when the project was asked for, which
-/// is where it is filed: creating one while looking at Wip puts it in Wip.
+/// It is listed at the top.
 #[tauri::command]
 pub async fn create_project(
     app: AppHandle,
     parent: PathBuf,
     folder: String,
     name: String,
-    tab: usize,
 ) -> CmdResult<Project> {
     let path = parent.join(folder_name_for(&folder));
     Ok(off_thread(move || {
         store::create_project(&path, &name)?;
         remember_projects_dir(&app, &path);
         let project = open_at(&app, path.clone())?;
-        library::update(&app, |library| {
-            library.insert(path, Slot { tab, index: 0 })
-        });
+        library::update(&app, |library| library.insert(path, 0));
         Ok(project)
     })
     .await?)
@@ -432,8 +427,8 @@ fn follow_with_folder(app: &AppHandle, root: &Path, was_called: &str, name: &str
     let moved = fs::rename(root, &target)
         .with_context(|| format!("renaming {} to {}", root.display(), target.display()));
     // Before the reopen, which lists whatever it opens: the same project under
-    // a new path, so the row follows the folder instead of being re-filed at
-    // the top of the first tab.
+    // a new path, so the row follows the folder instead of being listed again
+    // at the top.
     if moved.is_ok() {
         library::update(app, |library| {
             library.replace_path(root, target.clone())
@@ -882,7 +877,7 @@ pub fn undo_delete(app: AppHandle, state: State<AppState>) -> CmdResult<Option<U
 /// taking a second or two, or a scan of a large project, blocks every other
 /// command behind it and freezes the page meanwhile. Deleting one project used
 /// to empty the whole launch list until the move finished, because the
-/// `recent_projects` call that redraws it was stuck in that queue.
+/// `listed_projects` call that redraws it was stuck in that queue.
 pub async fn off_thread<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
@@ -906,7 +901,7 @@ pub fn startup_project() -> Option<PathBuf> {
         .find(|path| store::is_project(path))
 }
 
-/// Every project the app knows about, in the tabs the user filed them under.
+/// Every project the app knows about, in the user's order.
 ///
 /// The one piece of state that is not in a project folder, because it is about
 /// the app rather than any one project. See [`library`].
@@ -914,8 +909,8 @@ pub fn startup_project() -> Option<PathBuf> {
 /// Off the main thread like every other read of the disk: this is what draws
 /// the launch screen, and it should never sit behind anything.
 #[tauri::command]
-pub async fn project_tabs(app: AppHandle) -> CmdResult<Vec<TabView>> {
-    Ok(off_thread(move || Ok(read_tabs(&app))).await?)
+pub async fn listed_projects(app: AppHandle) -> CmdResult<Vec<ListedProject>> {
+    Ok(off_thread(move || Ok(read_listed(&app))).await?)
 }
 
 /// List every project in the one folder a phone keeps them in.
@@ -930,7 +925,7 @@ fn list_the_projects_folder(app: &AppHandle) {
     let found: Vec<PathBuf> = folder
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.path())
-        .filter(|path| !listed.tabs.iter().any(|tab| tab.projects.contains(path)))
+        .filter(|path| !listed.projects().contains(path))
         .filter(|path| store::is_project(path))
         .collect();
     if !found.is_empty() {
@@ -942,35 +937,24 @@ fn list_the_projects_folder(app: &AppHandle) {
     }
 }
 
-fn read_tabs(app: &AppHandle) -> Vec<TabView> {
+fn read_listed(app: &AppHandle) -> Vec<ListedProject> {
     if cfg!(mobile) {
         list_the_projects_folder(app);
     }
     let state = app.state::<AppState>();
     let mut cache = state.listed.lock().expect("the listing cache was poisoned");
-    let mut listed = Vec::new();
-
-    for tab in library::read(app).tabs {
-        let mut projects = Vec::new();
-        for path in tab.projects {
-            // A folder that is no longer a project is skipped rather than
-            // dropped: the file is the user's arrangement, and a disk that is
-            // not mounted this morning is not a reason to rewrite it.
-            if let Some(project) = listed_project(app, &mut cache, path) {
-                projects.push(project);
-            }
-        }
-        listed.push(TabView {
-            name: tab.name,
-            projects,
-        });
-    }
+    // A folder that is no longer a project is skipped rather than dropped: the
+    // file is the user's arrangement, and a disk that is not mounted this
+    // morning is not a reason to rewrite it.
+    let listed: Vec<ListedProject> = library::read(app)
+        .projects()
+        .iter()
+        .filter_map(|path| listed_project(app, &mut cache, path.clone()))
+        .collect();
 
     // A project forgotten from the library takes its cache line with it.
-    let still_listed: HashSet<&PathBuf> = listed
-        .iter()
-        .flat_map(|tab| tab.projects.iter().map(|project| &project.path))
-        .collect();
+    let still_listed: HashSet<&PathBuf> =
+        listed.iter().map(|project| &project.path).collect();
     cache.retain(|path, _| still_listed.contains(path));
 
     listed
@@ -1034,12 +1018,6 @@ fn listed_project(
     Some(listed)
 }
 
-#[derive(Debug, Serialize)]
-pub struct TabView {
-    pub name: String,
-    pub projects: Vec<ListedProject>,
-}
-
 #[derive(Debug, Clone, Serialize)]
 pub struct ListedProject {
     pub name: String,
@@ -1048,13 +1026,13 @@ pub struct ListedProject {
     pub cover: Option<String>,
 }
 
-/// File a project folder without opening it.
+/// List a project folder without opening it.
 ///
-/// What the launch screen's "Add project…" does: the folder joins the list and
+/// What the launch screen's "Import project…" does: the folder joins the list and
 /// the user picks their moment to go into it, rather than being taken there by
 /// having pointed at it once.
 #[tauri::command]
-pub fn add_project(app: AppHandle, path: PathBuf, slot: Slot) -> CmdResult<()> {
+pub fn add_project(app: AppHandle, path: PathBuf, index: usize) -> CmdResult<()> {
     if !store::is_project(&path) {
         return Err(anyhow!(
             "{} is not a Lazuli project (no {} inside)",
@@ -1064,94 +1042,60 @@ pub fn add_project(app: AppHandle, path: PathBuf, slot: Slot) -> CmdResult<()> {
         .into());
     }
     library::update(&app, |library| {
-        let slot = stored_slot(library, slot);
-        library.insert(path, slot);
+        let index = stored_index(library, index);
+        library.insert(path, index);
     });
     Ok(())
 }
 
-/// Put a project at a slot: the far end of a drag, within a tab or across two.
+/// Put a project at an index: the far end of a drag.
 #[tauri::command]
-pub fn move_project(app: AppHandle, path: PathBuf, slot: Slot) {
+pub fn move_project(app: AppHandle, path: PathBuf, index: usize) {
     library::update(&app, |library| {
-        let slot = stored_slot(library, slot);
-        library.insert(path, slot);
+        let index = stored_index(library, index);
+        library.insert(path, index);
     });
 }
 
-/// A slot among the rows on screen, as a slot in the stored list.
+/// An index among the rows on screen, as an index in the stored list.
 ///
-/// The two differ whenever a tab holds a folder that is not a project just
+/// The two differ whenever the list holds a folder that is not a project just
 /// now — an unplugged drive, a folder moved away behind the app's back. Those
 /// are skipped when the list is drawn but kept in the file, so an index
 /// counted off the screen would land somewhere else in it, and the row nobody
 /// can see would drift a place every time its neighbours were rearranged.
 ///
-/// Only the two commands that follow a pointer go through this. A slot that
+/// Only the two commands that count off the screen go through this. One that
 /// came *from* the list — the one an undo puts a row back at — is already one
 /// of these and must not be translated twice.
-fn stored_slot(library: &library::Library, slot: Slot) -> Slot {
-    let tab = slot.tab.min(library.tabs.len().saturating_sub(1));
-    let projects = &library.tabs[tab].projects;
+fn stored_index(library: &library::Library, on_screen: usize) -> usize {
+    let projects = library.projects();
     let mut visible = 0;
     for (index, path) in projects.iter().enumerate() {
-        if visible == slot.index {
-            return Slot { tab, index };
+        if visible == on_screen {
+            return index;
         }
         if store::is_project(path) {
             visible += 1;
         }
     }
-    Slot {
-        tab,
-        index: projects.len(),
-    }
+    projects.len()
 }
 
 /// Drop a project from the list, returning where it was.
 ///
-/// The slot comes back so undoing puts it back where it was rather than at
+/// The index comes back so undoing puts it back where it was rather than at
 /// the top: the order is the user's, and forgetting one by mistake should not
 /// rearrange anything.
 #[tauri::command]
-pub fn forget_project(app: AppHandle, path: PathBuf) -> Option<Slot> {
+pub fn forget_project(app: AppHandle, path: PathBuf) -> Option<usize> {
     library::update(&app, |library| library.remove(&path))
 }
 
-/// Put a forgotten project back at the slot it held.
+/// Put a forgotten project back where it was.
 #[tauri::command]
-pub fn restore_listing(app: AppHandle, path: PathBuf, slot: Slot) {
-    library::update(&app, |library| library.insert(path, slot));
-}
-
-/// Add a tab, returning where in the strip it landed.
-#[tauri::command]
-pub fn add_tab(app: AppHandle, name: String) -> usize {
-    library::update(&app, |library| library.add_tab(name))
-}
-
-#[tauri::command]
-pub fn rename_tab(app: AppHandle, index: usize, name: String) {
-    library::update(&app, |library| library.rename_tab(index, name));
-}
-
-/// Remove a tab, handing whatever was in it to the first tab.
-///
-/// Returns the tab as it was, so the undo can put it back with its projects.
-/// Nothing on disk moves: a tab is filing and only filing.
-#[tauri::command]
-pub fn delete_tab(app: AppHandle, index: usize) -> Option<library::Tab> {
-    library::update(&app, |library| library.remove_tab(index))
-}
-
-#[tauri::command]
-pub fn restore_tab(app: AppHandle, index: usize, tab: library::Tab) {
-    library::update(&app, |library| library.insert_tab(index, tab));
-}
-
-#[tauri::command]
-pub fn move_tab(app: AppHandle, from: usize, to: usize) {
-    library::update(&app, |library| library.move_tab(from, to));
+pub fn restore_listing(app: AppHandle, path: PathBuf, index: usize) {
+    library::update(&app, |library| library.insert(path, index));
 }
 
 /// Move a whole project folder into the projects directory's trash.
@@ -1163,7 +1107,7 @@ pub fn move_tab(app: AppHandle, from: usize, to: usize) {
 /// such as a journal living in the repository it is about, may be on another
 /// drive, and [`trashcan::put`] copies rather than renames in that case.
 ///
-/// Returns its slot in the list, together with the deletion's id so the undo
+/// Returns its place in the list, together with the deletion's id so the undo
 /// can put both the folder and the listing back.
 #[tauri::command]
 pub async fn trash_project(
@@ -1190,7 +1134,7 @@ pub async fn trash_project(
     let trash_root = default_projects_dir(app.clone());
     let trashing = path.clone();
     let id = off_thread(move || trashcan::put(&trash_root, &trashing, None)).await?;
-    Ok(forget_project(app, path).map(|slot| TrashedProject { id, slot }))
+    Ok(forget_project(app, path).map(|index| TrashedProject { id, index }))
 }
 
 /// A deleted project, as the undo needs to remember it.
@@ -1199,7 +1143,7 @@ pub struct TrashedProject {
     /// Its deletion in the projects directory's trash.
     pub id: String,
     /// Where it sat in the launch screen's list.
-    pub slot: Slot,
+    pub index: usize,
 }
 
 /// Take a deleted project back out of the trash and back into the list.
@@ -1208,14 +1152,14 @@ pub async fn restore_project(
     app: AppHandle,
     path: PathBuf,
     id: String,
-    slot: Slot,
+    index: usize,
 ) -> CmdResult<PathBuf> {
     let trash_root = default_projects_dir(app.clone());
     let restored_as = off_thread(move || trashcan::restore(&trash_root, &id)).await?;
     // The old name may have been taken in the meantime, in which case the
     // folder comes back under a different one and the list must follow it.
     let actual = path.with_file_name(restored_as);
-    restore_listing(app, actual.clone(), slot);
+    restore_listing(app, actual.clone(), index);
     Ok(actual)
 }
 
@@ -1593,7 +1537,7 @@ pub fn claim_author(
         }
         if let Some(previous) = previous.filter(|previous| previous != id) {
             let library = library::read(&app);
-            for project in library.tabs.iter().flat_map(|tab| &tab.projects) {
+            for project in library.projects() {
                 authors::mark_same_as(project, &previous, id);
             }
         }

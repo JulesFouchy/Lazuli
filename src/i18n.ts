@@ -53,35 +53,23 @@ const unbroken = (french: string): string =>
 const FRENCH = {
   // The launch screen
   "New project…": "Nouveau projet…",
-  "Add project…": "Ajouter un projet…",
-  "New tab": "Nouvel onglet",
-  "Tab name": "Nom de l’onglet",
-  Projects: "Projets",
+  "Import project…": "Importer un projet…",
   "Nothing opened yet.": "Rien d’ouvert pour l’instant.",
-  "Nothing filed here yet. Drag a project onto this tab.":
-    "Rien de rangé ici pour l’instant. Glissez un projet sur cet onglet.",
-  Rename: "Renommer",
   Delete: "Supprimer",
   Forget: "Oublier",
   "Open in Explorer": "Ouvrir dans l’Explorateur",
-  "Removes the tab. Its projects will be moved to the first tab":
-    "Supprime l’onglet. Ses projets iront dans le premier onglet",
   "Removes it from this list. The folder stays where it is.":
     "Le retire de cette liste. Le dossier reste où il est.",
   "Moves the whole project folder into the trash, where it stays for thirty days.":
     "Met tout le dossier du projet à la corbeille, où il reste trente jours.",
-  "Add a Lazuli project": "Ajouter un projet Lazuli",
+  "Import a Lazuli project": "Importer un projet Lazuli",
   "Could not read the project list": "Impossible de lire la liste des projets",
-  "Could not move that tab": "Impossible de déplacer cet onglet",
-  "Could not rename that tab": "Impossible de renommer cet onglet",
-  "Could not add that tab": "Impossible d’ajouter cet onglet",
   "Could not move that project": "Impossible de déplacer ce projet",
   "Could not open that folder": "Impossible d’ouvrir ce dossier",
-  "Could not add that folder": "Impossible d’ajouter ce dossier",
+  "Could not import that folder": "Impossible d’importer ce dossier",
   "Could not delete {name}": "Impossible de supprimer {name}",
   "Could not forget {name}": "Impossible d’oublier {name}",
   "Deleted {name}": "« {name} » supprimé",
-  "Deleted the {name} tab": "Onglet « {name} » supprimé",
   "Forgot {name}": "« {name} » oublié",
 
   // Asking for the phone's storage

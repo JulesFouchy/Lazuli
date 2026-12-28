@@ -39,7 +39,7 @@ Nothing is thrown away on your behalf: every image you tried for an entry stays 
 
 Lazuli does not sync anything itself. A project is a folder, so it goes wherever a folder can go: put it somewhere that keeps folders in step, and every device and every person that folder reaches has the project.
 
-- **Your own computers:** Dropbox, OneDrive, iCloud Drive, Google Drive for Desktop or Syncthing. Put the project folder inside the synced folder and open it from there with **Add project…**.
+- **Your own computers:** Dropbox, OneDrive, iCloud Drive, Google Drive for Desktop or Syncthing. Put the project folder inside the synced folder and open it from there with **Import project…**.
 - **Other people:** a shared folder in any of those, or a git repository. A journal kept in the repository of the project it is about is the natural case — commit and pull it like any other file. Commit `.lazuli-thumbs/` and `.lazuli-trash/` too: the trash is how another checkout learns that an entry was deleted.
 - **An Android phone:** projects are in `Documents/Lazuli`, which any syncer that writes to a folder can keep in step — Syncthing or FolderSync, say. It is not released yet.
 
@@ -123,7 +123,7 @@ Five secrets on this repo, under Settings → Secrets and variables → Actions:
 
 **Back up `~/.tauri/lazuli.key` somewhere that is not this machine.** It is the only thing that can sign an update Lazuli will accept. Lose it and every existing install is stranded on its current version for good — there is no recovery, only asking each user to download and reinstall by hand. The matching public key is in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json), baked into every build, and changing it is exactly the break just described.
 
-**Back up `~/.tauri/lazuli-android.jks` and its password the same way.** Android installs an update only over an app signed with the same key, so losing it means everybody uninstalls and starts again. Their projects survive that; their tabs and settings do not.
+**Back up `~/.tauri/lazuli-android.jks` and its password the same way.** Android installs an update only over an app signed with the same key, so losing it means everybody uninstalls and starts again. Their projects survive that; the order of their list and their settings do not.
 
 ### An APK for Android
 
