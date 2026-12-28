@@ -10,6 +10,7 @@ import {
   BG_PRESETS,
   backgroundColour,
   backgroundColourFor,
+  backgroundVariables,
   customColour,
   normaliseHex,
   onAppearanceChange,
@@ -152,6 +153,13 @@ export function openSettingsDialog(projectName: string | null): void {
       wellChosen: fromWell[activeTheme()],
       presets: BG_PRESETS[activeTheme()],
       current: backgroundColour(),
+      // A small dot of a dark ground looks black whatever its hue, so it wears
+      // the lighter colour the ground gives its cards. Not on light, where
+      // every card is all but white.
+      shownAs: (hex) =>
+        activeTheme() === "dark"
+          ? backgroundVariables(hex, "dark")["--bg-raised"]
+          : hex,
       pick: (hex) => {
         fromWell[activeTheme()] = false;
         setBackground(hex);
@@ -234,6 +242,8 @@ export function openSettingsDialog(projectName: string | null): void {
  *
  * `wellChosen` breaks the tie when the well holds a colour that is on the
  * palette too, so that the row has exactly one ring on it rather than two.
+ *
+ * `shownAs` is the colour a swatch is painted in, where that is not its own.
  */
 function paintSwatches(options: {
   row: HTMLElement;
@@ -242,9 +252,11 @@ function paintSwatches(options: {
   wellChosen: boolean;
   presets: { name: string; hex: string }[];
   current: string;
+  shownAs?: (hex: string) => string;
   pick: (hex: string) => void;
 }): void {
   const { row, well, wellHex, wellChosen, presets, current, pick } = options;
+  const shownAs = options.shownAs ?? ((hex: string) => hex);
 
   const ringed = (hex: string): boolean => current === normaliseHex(hex);
   const wellRinged = wellChosen && ringed(wellHex);
@@ -256,7 +268,7 @@ function paintSwatches(options: {
     ...presets.map(({ name, hex }) =>
       el("button", {
         class: "swatch",
-        style: `background: ${hex}`,
+        style: `background: ${shownAs(hex)}`,
         title: name,
         "aria-label": name,
         "aria-pressed": String(ringed(hex) && !wellRinged),
@@ -265,6 +277,7 @@ function paintSwatches(options: {
     ),
   );
   well.value = wellHex;
+  well.style.setProperty("--well-fill", shownAs(wellHex));
   well.dataset.chosen = String(wellRinged);
 }
 

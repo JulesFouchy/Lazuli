@@ -1595,6 +1595,9 @@ body.dragging * {
 }
 
 .swatch--custom::-webkit-color-swatch {
+  /* The browser paints the well's value here as an inline style, and only
+     `!important` beats that. */
+  background-color: var(--well-fill) !important;
   border: none;
   border-radius: 50%;
 }
