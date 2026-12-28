@@ -1142,17 +1142,6 @@ body.dragging * {
   height: 68%;
 }
 
-.avatar--button {
-  padding: 0;
-  cursor: pointer;
-  transition: box-shadow 0.12s, color 0.12s;
-}
-
-.avatar--button:hover {
-  box-shadow: inset 0 0 0 1px var(--accent-line);
-  color: var(--text);
-}
-
 .avatar--tiny {
   width: 18px;
   height: 18px;
@@ -1163,7 +1152,17 @@ body.dragging * {
   height: 96px;
 }
 
-/* The profile dialog: the picture on the left, the name beside it. */
+.settings__you {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.settings__heading {
+  margin: 0;
+  font-size: 15px;
+}
+
+/* The picture on the left, the name beside it. */
 .profile {
   display: flex;
   align-items: flex-start;
@@ -1613,7 +1612,7 @@ body.dragging * {
   font-style: italic;
 }
 
-/* --- appearance dialog --------------------------------------------------- */
+/* --- settings dialog ------------------------------------------------------ */
 
 /* A row of mutually exclusive choices, drawn as one segmented control so the
    set reads as one setting rather than three buttons that happen to be near
@@ -1702,7 +1701,7 @@ body.dragging * {
 
 /* A live sample of what the accent will look like in use, so the choice is
    made against real controls rather than against a circle. */
-.appearance__preview {
+.settings__preview {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1713,7 +1712,7 @@ body.dragging * {
   flex-wrap: wrap;
 }
 
-.appearance__sample-date {
+.settings__sample-date {
   font-family: var(--mono);
   font-size: 13px;
   font-weight: 700;
@@ -2004,7 +2003,7 @@ body.dragging * {
    *found*, which is a question about the pointing device and not about the
    width of the window — see `src/platform.ts` for why those are kept apart.
 
-   Of the two dozen `:hover` rules in this file, only these four are the sole
+   Of the two dozen `:hover` rules in this file, only these are the sole
    way to discover something. The rest are feedback: on a touch device they
    either never fire or stick after a tap, which is cosmetic either way. */
 @media (hover: none) {
@@ -2025,6 +2024,11 @@ body.dragging * {
   .banner__start {
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+
+  /* What says the picture can be changed. */
+  .profile__change {
+    opacity: 1;
   }
 }
 

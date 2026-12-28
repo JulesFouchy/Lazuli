@@ -21,7 +21,7 @@ const BG_KEY: Record<Theme, string> = {
 };
 
 /**
- * One of the Appearance dialog's colour wells: the accent's, or a theme's
+ * One of the Settings dialog's colour wells: the accent's, or a theme's
  * ground. A ground mixed for paper is not a colour to hold on to once the page
  * has gone dark, so the two grounds are separate wells.
  */

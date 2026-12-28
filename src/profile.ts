@@ -1,4 +1,4 @@
-// Who you are: the round button in the corner, and the dialog behind it.
+// Who you are: your name and picture, as Settings asks for them.
 //
 // The profile is global, not per project. It is edited here once and *copied*
 // into each project you write in, because whoever else opens that folder can
@@ -14,60 +14,18 @@ import {
   setMyNameHere,
 } from "./api";
 import { t } from "./i18n";
-import { openModal } from "./modal";
 import { el, toastError } from "./ui";
 
-/** What the last read said, so a button paints without waiting for a call. */
+/** What the last read said, so Settings paints without waiting for a call. */
 let known: MyProfile | null = null;
 
-/** Read the profile once at startup, so the first paint has it. */
-export async function startProfile(): Promise<void> {
-  try {
-    known = await myProfile();
-  } catch {
-    // The button falls back to the drawn figure; nothing else depends on this.
-  }
-}
+/** Repaints the section on screen, while there is one. */
+let repaintSection: (() => void) | null = null;
 
-/** Repaints the dialog on screen, while one is open. */
-let repaintDialog: (() => void) | null = null;
-
-/**
- * Take a fresh profile and repaint everything showing it.
- *
- * The buttons are found in the DOM rather than kept in a list: `render` rebuilds
- * the whole page on every change, so a list would fill up with detached nodes.
- */
+/** Take a fresh profile and repaint whatever is showing it. */
 export function adopt(profile: MyProfile): void {
   known = profile;
-  for (const button of document.querySelectorAll<HTMLElement>(".avatar--button")) {
-    paintButton(button);
-  }
-  repaintDialog?.();
-}
-
-/**
- * The round button: your picture, or a drawn figure when you have none.
- *
- * Round because that is what a picture of a person is everywhere else, and
- * because it tells the button apart from the square, labelled ones beside it.
- */
-export function profileButton(projectName: string | null = null): HTMLElement {
-  const button = el("button", {
-    class: "avatar avatar--button",
-    onclick: () => openProfileDialog(projectName),
-  });
-  paintButton(button);
-  return button;
-}
-
-function paintButton(button: HTMLElement): void {
-  const label = known
-    ? t("{name} — your name and picture", { name: known.name })
-    : t("Your name and picture");
-  button.title = label;
-  button.setAttribute("aria-label", label);
-  button.replaceChildren(avatarContents(known?.avatar ?? null, known?.name ?? ""));
+  repaintSection?.();
 }
 
 /**
@@ -97,27 +55,10 @@ export function authorAvatar(source: string | null, name: string): HTMLElement {
 }
 
 /**
- * `projectName` is the project on screen, when there is one: the dialog then
+ * `projectName` is the project on screen, when there is one: the section then
  * also offers what you are called there alone.
  */
-export function openProfileDialog(projectName: string | null = null): void {
-  openModal({
-    title: t("You"),
-    body: dialogBody(projectName),
-    onClose: () => {
-      repaintDialog = null;
-    },
-  });
-  // Opened from what was last known so it is there at once, then brought up to
-  // date. Anything else may have changed the profile since — another window,
-  // the settings file edited by hand — and a dialog showing a stale name is one
-  // that will save the stale name back.
-  void myProfile()
-    .then(adopt)
-    .catch(() => {});
-}
-
-function dialogBody(projectName: string | null): HTMLElement {
+export function profileSection(projectName: string | null): HTMLElement {
   const picture = el("div", { class: "avatar avatar--large" });
   const remove = el("button", { class: "button button--ghost", text: t("Remove picture") });
 
@@ -146,7 +87,7 @@ function dialogBody(projectName: string | null): HTMLElement {
       nameField.value = known?.name ?? "";
     }
   };
-  repaintDialog = paint;
+  repaintSection = paint;
 
   const apply = async (call: Promise<MyProfile>, whenItFails: string) => {
     try {
@@ -187,10 +128,17 @@ function dialogBody(projectName: string | null): HTMLElement {
   });
 
   paint();
+  // Painted from what was last known, then brought up to date. Another window
+  // may have changed it since, and a stale name in the field is one that would
+  // be saved back.
+  void myProfile()
+    .then(adopt)
+    .catch(() => {});
 
   return el(
-    "div",
-    { class: "modal__body-inner" },
+    "section",
+    { class: "modal__body-inner settings__you" },
+    el("h3", { class: "settings__heading", text: t("Your name and picture") }),
     el(
       "div",
       { class: "profile" },

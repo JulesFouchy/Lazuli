@@ -40,7 +40,6 @@ import {
   undoDelete,
   unclaimedAuthors,
 } from "./api";
-import { openAppearanceDialog } from "./appearance";
 import { whileBusy } from "./busy";
 import {
   closeContextMenu,
@@ -84,10 +83,9 @@ import {
 import {
   adopt as adoptProfile,
   avatarContents,
-  profileButton,
-  startProfile,
 } from "./profile";
 import { openNewProjectDialog, openStartDateEditor } from "./project-setup";
+import { openSettingsDialog } from "./settings";
 import { startTheme } from "./theme";
 import { openTrashDialog } from "./trash-view";
 import { displayedEntries, renderTimeline } from "./timeline";
@@ -254,10 +252,9 @@ function launchView(): HTMLElement {
           })
         : null,
       el("span", { class: "launch__spacer" }),
-      iconButton("palette", t("Appearance"), () =>
-        openHere({ kind: "appearance" }),
+      iconButton("settings", t("Settings"), () =>
+        openHere({ kind: "settings" }),
       ),
-      profileButton(),
     ),
   );
 
@@ -802,8 +799,8 @@ function timelineSection(project: Project): HTMLElement {
         onclick: () => void addEntry(),
       }),
       el("span", { class: "timeline__spacer" }),
-      iconButton("palette", t("Appearance"), () =>
-        openHere({ kind: "appearance" }),
+      iconButton("settings", t("Settings"), () =>
+        openHere({ kind: "settings" }),
       ),
       iconButton("trash", t("Trash"), () => openHere({ kind: "trash" })),
       el("button", {
@@ -812,7 +809,6 @@ function timelineSection(project: Project): HTMLElement {
         title: t("Reverse the timeline"),
         onclick: () => toggleSortOrder(),
       }),
-      profileButton(plainText(project.meta.name)),
     ),
     renderTimeline(
       project,
@@ -1204,7 +1200,7 @@ type Modal =
   | { kind: "cover" }
   | { kind: "start-date" }
   | { kind: "new-project" }
-  | { kind: "appearance" }
+  | { kind: "settings" }
   | { kind: "trash" };
 
 interface Place {
@@ -1264,7 +1260,7 @@ function isPlace(value: unknown): value is Place {
     kind === "cover" ||
     kind === "start-date" ||
     kind === "new-project" ||
-    kind === "appearance" ||
+    kind === "settings" ||
     kind === "trash"
   );
 }
@@ -1543,8 +1539,8 @@ function showModal(modal: Modal): void {
     case "new-project":
       openNewProjectDialog(currentTab(knownTabs ?? []), projectCreated);
       break;
-    case "appearance":
-      openAppearanceDialog();
+    case "settings":
+      openSettingsDialog(project ? plainText(project.meta.name) : null);
       break;
     case "trash":
       if (project) openTrashDialog();
@@ -1891,10 +1887,6 @@ if (HAS_WINDOW_CHROME) startTitlebar();
   goUp();
   return true;
 };
-
-// Your name and picture, for the round button in the corner. Not awaited: the
-// button draws the default figure until this lands, and then repaints itself.
-void startProfile().then(render);
 
 // Pick up where the last session left off. The first paint is only drawn here
 // when it is the launch screen; a project is drawn once it has loaded, rather

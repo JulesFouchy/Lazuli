@@ -1,15 +1,15 @@
 ---
 summary: A settings UI, and the values that should move into it
-affects: [src-tauri/src/dates.rs, src-tauri/src/commands.rs, src/main.ts, src/appearance.ts, src/theme.ts]
+affects: [src-tauri/src/dates.rs, src-tauri/src/commands.rs, src/main.ts, src/settings.ts, src/theme.ts]
 ---
 
 # User settings
 
-There is already a settings file — `settings.json` in the app config dir, read and written by `commands.rs` — but it holds exactly one value, is written only as a side effect of creating a project, and has no UI. Several things that should be preferences are scattered elsewhere as a result.
+There is already a settings file — `settings.json` in the app config dir, read and written by `commands.rs`. Several things that should be preferences are not in it.
 
-There is now one settings surface, `appearance.ts`, holding theme and accent only. It is a dialog, not a settings screen, and it deliberately reads neither `settings.json` nor anything in Rust: the theme has to be on the root element before the first paint, and a Tauri command is a round trip. Anything below that is *not* needed before the first paint should go to `settings.json` instead, whether or not it ends up in the same dialog.
+There is one settings surface, the dialog in `settings.ts`: theme, colours, language, and your name and picture. The theme, colours and language are kept in `localStorage` and not in `settings.json`, because they are needed before the first paint and a Tauri command is a round trip. Anything below that is *not* needed before the first paint should go to `settings.json` instead, whether or not it ends up in the same dialog.
 
-**This file exists to be found on the day someone builds a settings screen.** It lists what should end up in it.
+This file lists what should join them there.
 
 ## What should become a setting
 
@@ -38,4 +38,4 @@ Where the "new project" dialog opens. Currently only ever set implicitly, by cre
 
 ## Why not yet
 
-One hardcoded constant does not justify a settings screen, and 05:00 has not yet been wrong for anyone. The Appearance dialog is not that screen: it holds the two values that have to be read before the page paints, and nothing else. Build the real one when there are two or three things worth putting in it, which this file will tell you.
+Nobody has needed any of them: 05:00 has not yet been wrong for anyone. There is a dialog to put each one in when somebody does.

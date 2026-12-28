@@ -1,7 +1,8 @@
-// The Appearance dialog: theme and accent colour.
+// The Settings dialog: how the app looks, its language, and who you are.
 
 import { languageChoice, setLanguage, t, type LanguageChoice } from "./i18n";
 import { openModal } from "./modal";
+import { profileSection } from "./profile";
 import {
   ACCENT_PRESETS,
   accentColour,
@@ -37,12 +38,15 @@ const LANGUAGES: { value: LanguageChoice; label: string }[] = [
 ];
 
 /**
+ * `projectName` is the project on screen, when there is one; see
+ * `profileSection`.
+ *
  * There is no Save and no Cancel: every control applies as it is touched, and
  * the page behind the dialog is the preview. A setting you can see the effect
  * of does not need to be confirmed, and an accent chosen against a swatch
  * rather than against the app is chosen blind.
  */
-export function openAppearanceDialog(): void {
+export function openSettingsDialog(projectName: string | null): void {
   const body = el("div", { class: "modal__body-inner" });
 
   const themeRow = el("div", { class: "segmented" });
@@ -196,10 +200,10 @@ export function openAppearanceDialog(): void {
       swatchRow,
       el(
         "div",
-        { class: "appearance__preview" },
-        el("span", { class: "appearance__sample-date", text: t("Day {day}", { day: 12 }) }),
+        { class: "settings__preview" },
+        el("span", { class: "settings__sample-date", text: t("Day {day}", { day: 12 }) }),
         el("button", { class: "button button--primary", text: t("New entry") }),
-        el("button", { class: "button", text: t("Appearance…") }),
+        el("button", { class: "button", text: t("Settings") }),
       ),
     ),
     el(
@@ -208,9 +212,11 @@ export function openAppearanceDialog(): void {
       el("label", { text: t("Language") }),
       languageRow,
     ),
+    // Last, because it matters only to whoever shares a project.
+    profileSection(projectName),
   );
 
-  openModal({ title: t("Appearance"), body, onClose: stop });
+  openModal({ title: t("Settings"), body, onClose: stop });
 }
 
 /**

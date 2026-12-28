@@ -54,7 +54,6 @@ const FRENCH = {
   // The launch screen
   "New project…": "Nouveau projet…",
   "Add project…": "Ajouter un projet…",
-  "Appearance…": "Apparence…",
   "New tab": "Nouvel onglet",
   "Tab name": "Nom de l’onglet",
   Projects: "Projets",
@@ -239,9 +238,7 @@ const FRENCH = {
   "{days} days left": "encore {days} jours",
 
   // You, and everybody else
-  You: "Vous",
   "Your name and picture": "Votre nom et votre photo",
-  "{name} — your name and picture": "{name} — votre nom et votre photo",
   "Remove picture": "Retirer la photo",
   "Your name": "Votre nom",
   "Choose a picture": "Choisir une photo",
@@ -265,8 +262,8 @@ const FRENCH = {
   "This device now writes as {name}": "Cet appareil écrit maintenant sous le nom {name}",
   "Could not settle who you are": "Impossible d’enregistrer votre choix",
 
-  // Appearance
-  Appearance: "Apparence",
+  // Settings
+  Settings: "Paramètres",
   Language: "Langue",
   Theme: "Thème",
   System: "Système",
