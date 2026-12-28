@@ -936,7 +936,7 @@ fn could_not_undo(err: &anyhow::Error) -> String {
 pub async fn off_thread<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
-    tauri::async_runtime::spawn_blocking(work)
+    tauri::async_runtime::spawn_blocking(|| crate::panics::caught(work))
         .await
         .context("a filesystem task did not finish")?
 }

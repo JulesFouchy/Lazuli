@@ -16,6 +16,7 @@ pub mod lang;
 pub mod library;
 pub mod locks;
 pub mod model;
+pub mod panics;
 pub mod paths;
 pub mod store;
 pub mod theme;
@@ -39,6 +40,7 @@ pub fn run() {
     // itself logs when its script has run, so the whole black-window interval can be
     // split into who was waiting on what.
     let launched = std::time::Instant::now();
+    panics::record();
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -65,12 +67,11 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            if let Ok(dir) = app_dirs::config(app.handle()) {
+                panics::log_into(dir);
+            }
             #[cfg(desktop)]
             desktop_setup(app)?;
-            // The line above is the only thing that wants it, and a phone has
-            // no window of its own to build.
-            #[cfg(mobile)]
-            let _ = app;
             Ok(())
         })
         .manage(commands::AppState::default())
