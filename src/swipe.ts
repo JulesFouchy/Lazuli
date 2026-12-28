@@ -12,9 +12,68 @@ const DISTANCE = 60;
 
 /**
  * Where a sideways finger already means something: the viewer walks the
- * timeline with it, and in a text field it is after the caret.
+ * timeline with it, a message goes away with it, and in a text field it is
+ * after the caret.
  */
-const CLAIMED = ".modal--viewer, input, textarea, [contenteditable]";
+const CLAIMED = ".modal--viewer, .toast, input, textarea, [contenteditable]";
+
+/** How long a swiped element takes to leave, or to go back. */
+const SETTLE_MS = 160;
+
+/**
+ * Let a finger push `node` off either side of the screen.
+ *
+ * It follows the finger, and goes back where it was unless it is let go of
+ * further than `DISTANCE` away. Pointer events do here, unlike below, because
+ * `touch-action: pan-y` on the element leaves sideways movement to the page.
+ */
+export function swipeAway(
+  node: HTMLElement,
+  on: { hold: () => void; release: () => void; gone: () => void },
+): void {
+  let held: { pointer: number; x: number } | null = null;
+  let moved = 0;
+  let leaving = false;
+
+  const place = (x: number, moving: boolean): void => {
+    node.style.transition = moving
+      ? "none"
+      : `transform ${SETTLE_MS}ms ease-out, opacity ${SETTLE_MS}ms ease-out`;
+    node.style.transform = x === 0 ? "" : `translateX(${x}px)`;
+    node.style.opacity = x === 0 ? "" : String(Math.max(0, 1 - Math.abs(x) / node.offsetWidth));
+  };
+
+  node.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch" || held || leaving) return;
+    held = { pointer: event.pointerId, x: event.clientX };
+    moved = 0;
+    on.hold();
+  });
+
+  node.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== held?.pointer) return;
+    const dx = event.clientX - held.x;
+    // Still until it is clearly a swipe, so a tap on Undo does not wobble.
+    if (moved === 0 && Math.abs(dx) < SLOP) return;
+    moved = dx;
+    place(dx, true);
+  });
+
+  const letGo = (event: PointerEvent): void => {
+    if (event.pointerId !== held?.pointer) return;
+    held = null;
+    if (event.type === "pointerup" && Math.abs(moved) >= DISTANCE) {
+      leaving = true;
+      place(Math.sign(moved) * window.innerWidth, false);
+      setTimeout(on.gone, SETTLE_MS);
+      return;
+    }
+    place(0, false);
+    on.release();
+  };
+  node.addEventListener("pointerup", letGo);
+  node.addEventListener("pointercancel", letGo);
+}
 
 export function onSwipe(handlers: { left: () => void; right: () => void }): void {
   /** Where the finger came down, or null when this touch cannot be a swipe. */

@@ -35,14 +35,13 @@ const CUSTOM_KEY: Record<Well, string> = {
 };
 
 /**
- * What the user chose. `system` follows the OS; `dark` is what they get until
- * they choose anything, because the app is a dark blue one and opening it as a
- * white page on a light machine shows the wrong app.
+ * What the user chose. `system` follows the OS; `light` is what they get until
+ * they choose anything, whatever the OS is in.
  */
 export type ThemeChoice = "system" | "light" | "dark";
 
 /** The theme before anyone has picked one. Mirrored in `index.html` and `theme.rs`. */
-export const DEFAULT_THEME: ThemeChoice = "dark";
+export const DEFAULT_THEME: ThemeChoice = "light";
 
 /** What that resolves to once the OS has been asked. */
 export type Theme = "light" | "dark";

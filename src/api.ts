@@ -130,6 +130,9 @@ export const unclaimedAuthors = () => invoke<string[]>("unclaimed_authors");
 /** Every author in the open project but you, by id, asked about before or not. */
 export const otherAuthors = () => invoke<string[]>("other_authors");
 
+/** Whether any project on the list has an author who is not you. */
+export const hasSharedProject = () => invoke<boolean>("has_shared_project");
+
 /**
  * Say which author in the open project is you, or `null` for none of them.
  *

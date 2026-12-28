@@ -293,10 +293,9 @@ async function addFile(
   filename: string,
 ): Promise<void> {
   try {
-    const saved = await withPicture(options.entryId, () =>
+    await withPicture(options.entryId, () =>
       importImageBytes(options.entryId, filename, file),
     );
-    toast(t("Added {name}", { name: saved }));
     options.onChanged();
   } catch (err) {
     toastError(t("Could not add that image"), err);
@@ -316,20 +315,7 @@ export async function addDroppedPaths(
       : [];
     if (saved.length === 0) {
       toast(t("Nothing added: those files are not images Lazuli can show."));
-      return;
     }
-    // Names can differ from the originals when something already had them.
-    const renamed = saved.filter((name, index) => !paths[index]?.endsWith(name));
-    toast(
-      renamed.length > 0
-        ? t("Added {count}, one as {name}", {
-            count: saved.length,
-            name: renamed[0],
-          })
-        : saved.length === 1
-          ? t("Added 1 image")
-          : t("Added {count} images", { count: saved.length }),
-    );
   } catch (err) {
     toastError(t("Could not add those images"), err);
   }

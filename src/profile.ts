@@ -9,6 +9,7 @@ import {
   assetUrl,
   claimAuthor,
   clearMyAvatar,
+  hasSharedProject,
   myNameHere,
   myProfile,
   otherAuthors,
@@ -23,6 +24,9 @@ import { el, settled, toast, toastError } from "./ui";
 
 /** What the last read said, so Settings paints without waiting for a call. */
 let known: MyProfile | null = null;
+
+/** Whether anybody shares a project with you, as of the last time it was asked. */
+let sharing = false;
 
 /** Repaints the section on screen, while there is one. */
 let repaintSection: (() => void) | null = null;
@@ -190,7 +194,7 @@ export function profileSection(project: Project | null): HTMLElement {
     .then(adopt)
     .catch(() => {});
 
-  return el(
+  const section = el(
     "section",
     { class: "modal__body-inner settings__you" },
     el("h3", { class: "settings__heading", text: t("Your name and picture") }),
@@ -223,6 +227,17 @@ export function profileSection(project: Project | null): HTMLElement {
     project && nameHereField(plainText(project.meta.name)),
     project && alsoMeField(project),
   );
+
+  // Most people never share a project, and nobody would see what they set here.
+  section.hidden = !sharing;
+  void hasSharedProject()
+    .then((answer) => {
+      sharing = answer;
+      section.hidden = !sharing;
+    })
+    .catch(() => {});
+
+  return section;
 }
 
 /**

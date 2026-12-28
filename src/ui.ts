@@ -2,6 +2,7 @@
 
 import { t } from "./i18n";
 import { coarsePointer } from "./platform";
+import { swipeAway } from "./swipe";
 
 type Attrs = Record<string, string | number | boolean | EventListener | null>;
 type Child = Node | string | null | undefined | false;
@@ -101,9 +102,19 @@ export function toast(message: string, options: ToastOptions = {}): () => void {
   };
 
   host.append(node);
+  const usual = options.action && coarsePointer() ? TOUCH_ACTION_MS : TOAST_MS;
+  const startTimer = () => {
+    clearTimeout(timer);
+    if (!stays && !gone) timer = setTimeout(dismiss, options.duration ?? usual);
+  };
+  startTimer();
+  // Not taken away from under the finger that is holding it.
+  swipeAway(node, {
+    hold: () => clearTimeout(timer),
+    release: startTimer,
+    gone: dismiss,
+  });
   if (!stays) {
-    const usual = options.action && coarsePointer() ? TOUCH_ACTION_MS : TOAST_MS;
-    timer = setTimeout(dismiss, options.duration ?? usual);
     // Keep it up while the pointer is on it, so a slow reader can still undo.
     node.addEventListener("mouseenter", () => clearTimeout(timer));
     node.addEventListener("mouseleave", () => {
@@ -118,7 +129,7 @@ export function toast(message: string, options: ToastOptions = {}): () => void {
  *
  * Errors stay until they are clicked. They are the longest thing the app puts
  * on screen — a sentence plus whatever Rust said — and a timer that is generous
- * for "Added 3 images" is not long enough to read one of these, still less to
+ * for "Nothing to undo" is not long enough to read one of these, still less to
  * read it after the pointer has brushed past and cut the timer short.
  *
  * `about` is for a failure that can stop being true: see [`toastProblem`].

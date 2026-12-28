@@ -40,7 +40,7 @@ pub struct WindowDress {
 /// Resolve the raw setting — `light`, `dark`, `system`, or nothing at all on a
 /// first run — into a frame theme and a background.
 ///
-/// Nothing at all means dark, not `system`: the default is a choice the app
+/// Nothing at all means light, not `system`: the default is a choice the app
 /// makes, and only a stored `system` means "ask the machine".
 ///
 /// For `system` the frame is left to the OS, but a background still has to be
@@ -49,11 +49,11 @@ pub struct WindowDress {
 /// because both read the same Windows setting.
 pub fn dress_for(appearance: &Appearance) -> WindowDress {
     let theme = match appearance.choice.as_deref() {
-        Some("light") => Some(Theme::Light),
-        // Nothing stored is a first run, which opens dark — the same default
+        // Nothing stored is a first run, which opens light — the same default
         // as `DEFAULT_THEME` in `theme.ts`. Only an explicit `system` hands
         // the frame back to the OS.
-        Some("dark") | None => Some(Theme::Dark),
+        Some("light") | None => Some(Theme::Light),
+        Some("dark") => Some(Theme::Dark),
         _ => None,
     };
     let resolved = theme.unwrap_or_else(os_theme);

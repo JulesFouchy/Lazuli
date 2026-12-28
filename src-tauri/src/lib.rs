@@ -119,6 +119,7 @@ pub fn run() {
             commands::my_name_here,
             commands::unclaimed_authors,
             commands::other_authors,
+            commands::has_shared_project,
             commands::claim_author,
             lang::set_language,
         ])

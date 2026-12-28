@@ -14,6 +14,12 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - **A deleted project can be restored** long after its Undo message has gone, from the bottom of Settings on the projects list. After thirty days it goes to the Recycle Bin, or for good on a phone, as was always promised: until now deleted projects were never cleared.
 - **The note's placeholder goes away as soon as you type on a phone.** "What happened today?" could stay on screen behind the first word, until the keyboard had finished with it. It also shows in an empty note from the start now, where it was missing until you had typed something and erased it.
 - **One failure no longer stops every project from opening.** On a phone, an operation cut short while Lazuli was in the background could leave every project answering "Could not open that folder: … opening lock was poisoned" until the app was restarted.
+- **Lazuli opens in its light theme** until you choose another. If you never touched the theme, yours changes too: Dark is in Settings.
+- **Settings asks for your name and picture only when somebody else writes in one of your projects.** Nobody sees them before that.
+- The New project form no longer tells you to give a name, or which folder it is about to create. It speaks up only when something is in the way.
+- On a phone, the menu a long press opens is aligned to the left, and New project sits in the middle of the screen.
+- **Swipe a message away on a phone**, to the left or to the right, rather than waiting for it to go. Let go before it has moved far and it slides back.
+- Adding a picture no longer brings up a message to say so: the picture is there to see.
 
 ## 0.5.0 — 2026-12-28
 

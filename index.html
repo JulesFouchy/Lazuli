@@ -39,7 +39,7 @@
       // which is why the keys and the `system` fallback must match `theme.ts`.
       (function bootTheme() {
         try {
-          var choice = localStorage.getItem("lazuli.theme") || "dark";
+          var choice = localStorage.getItem("lazuli.theme") || "light";
           var dark =
             choice === "dark" ||
             (choice !== "light" &&

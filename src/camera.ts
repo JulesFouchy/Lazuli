@@ -212,10 +212,9 @@ async function capture(
   }
 
   try {
-    const saved = await withPicture(options.entryId, () =>
+    await withPicture(options.entryId, () =>
       importImageBytes(options.entryId, photoName(), blob),
     );
-    toast(t("Added {name}", { name: saved }));
     options.onChanged();
   } catch (err) {
     toastError(t("Could not save the photo"), err);

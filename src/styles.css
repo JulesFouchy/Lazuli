@@ -80,11 +80,10 @@
   --accent-text: #ffc95c;
 }
 
-/* Dark, and the fallback when nothing has set a theme.
+/* Light is also the fallback when nothing has set a theme.
    Both themes' `--bg` are repeated in `src-tauri/src/theme.rs`, which paints the
    window with one of them before the page exists. Change them together, or the
    window will be a different colour from the page it is about to show. */
-:root,
 :root[data-theme="dark"] {
   color-scheme: dark;
 
@@ -124,6 +123,7 @@
   --overlay: rgba(3, 5, 14, 0.74);
 }
 
+:root,
 :root[data-theme="light"] {
   color-scheme: light;
 
@@ -607,6 +607,30 @@ input {
 
 .launch__spacer {
   flex: 1;
+}
+
+/* A phone has no Import beside New project, which then sits in the middle of
+   the screen, with Settings at the far end. */
+:root[data-platform="android"] .launch__actions,
+:root[data-platform="ios"] .launch__actions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+
+:root[data-platform="android"] .launch__actions .button--primary,
+:root[data-platform="ios"] .launch__actions .button--primary {
+  grid-column: 2;
+}
+
+:root[data-platform="android"] .launch__actions .button--icon,
+:root[data-platform="ios"] .launch__actions .button--icon {
+  grid-column: 3;
+  justify-self: end;
+}
+
+:root[data-platform="android"] .launch__spacer,
+:root[data-platform="ios"] .launch__spacer {
+  display: none;
 }
 
 .recent {
@@ -1864,7 +1888,6 @@ body.dragging * {
 
 .menu-sheet .menu__item {
   padding: 14px 16px;
-  text-align: center;
 }
 
 .menu-sheet .menu__hint {
@@ -1906,6 +1929,8 @@ body.dragging * {
   border: 1px solid var(--line-strong);
   box-shadow: var(--shadow-2);
   pointer-events: auto;
+  /* Sideways is the page's, which slides it away: see `swipeAway`. */
+  touch-action: pan-y;
   animation: toast-in 160ms ease-out;
   max-width: 520px;
 }

@@ -93,14 +93,20 @@ export function openNewProjectDialog(
 
   // Typed as well as browsed: pasting a path is often quicker than walking a
   // folder tree, and a path that does not exist yet is fine — the folder is
-  // created either way, and the line underneath says where it will land.
+  // created either way.
   const locationInput = el("input", {
     class: "input card__grow",
     type: "text",
     spellcheck: "false",
   }) as HTMLInputElement;
 
-  const destination = el("p", { class: "hint" });
+  // Why the project cannot be created, and nothing at all while it can.
+  const obstacle = el("p", { class: "hint" });
+  const showObstacle = (text: string | null, isProblem: boolean) => {
+    obstacle.textContent = text;
+    obstacle.hidden = !text;
+    obstacle.classList.toggle("hint--problem", isProblem);
+  };
   const createButton = el("button", {
     class: "button button--primary",
     text: t("Create project"),
@@ -115,31 +121,28 @@ export function openNewProjectDialog(
   const refreshDestination = () => {
     const name = nameInput.value().trim();
     const parent = locationInput.value;
+    // Taken before the early return too, so that an answer about a name since
+    // erased is a stale one.
+    const request = ++latestRequest;
     if (!name || !parent) {
       target = null;
       createButton.disabled = true;
-      destination.textContent = name
-        ? t("Choose where to keep it.")
-        : t("Give the project a name.");
-      destination.classList.remove("hint--problem");
+      showObstacle(name ? t("Choose where to keep it.") : null, false);
       return;
     }
 
-    const request = ++latestRequest;
     void newProjectTarget(parent, name)
       .then(({ path, problem }) => {
         if (request !== latestRequest) return;
         target = problem === null ? path : null;
         createButton.disabled = problem !== null;
-        destination.textContent = problem ?? t("Creates {path}", { path });
-        destination.classList.toggle("hint--problem", problem !== null);
+        showObstacle(problem, true);
       })
       .catch((err) => {
         if (request !== latestRequest) return;
         target = null;
         createButton.disabled = true;
-        destination.textContent = String(err);
-        destination.classList.add("hint--problem");
+        showObstacle(String(err), true);
       });
   };
 
@@ -210,7 +213,7 @@ export function openNewProjectDialog(
             ),
           )
         : null,
-      destination,
+      obstacle,
     ),
     foot: el(
       "div",
@@ -221,6 +224,7 @@ export function openNewProjectDialog(
   });
 
   createButton.disabled = true;
+  obstacle.hidden = true;
   focusWhenActive(nameInput.node);
 
   // The default needs a round trip; filled in as it arrives rather than holding
