@@ -106,7 +106,8 @@ export function openEntryEditor(id: string, context: EditorContext): void {
  * One nothing was ever put in was never written, so there is nothing to undo.
  */
 function discardIfEmpty(draft: Draft, context: EditorContext): void {
-  if (!draft.written || draft.pictures > 0 || draft.entry.text.trim()) return;
+  if (!draft.written || draft.asked) return;
+  if (draft.pictures > 0 || draft.entry.text.trim()) return;
   moveToTrash(draft.entry, context);
 }
 
@@ -185,13 +186,15 @@ function editorBody(
   let edits = 0;
   let savedEdits = 0;
   const writeNote = async (text: string, upTo: number, retrying: boolean) => {
+    // Asked for with nothing typed, there is no edit to save but an entry to make.
+    const toCreate = draft?.asked && !draft.written;
     // A save queued before this one can have written it already.
-    if (savedEdits >= upTo) return;
+    if (savedEdits >= upTo && !toCreate) return;
     const about = `note:${id}`;
     if (draft) draft.entry.text = text;
     try {
-      // A new entry with nothing in it is not one to write.
-      if (!draft || draft.written || text.trim()) {
+      // A new entry with nothing in it is not one to write, unless asked for.
+      if (!draft || draft.written || toCreate || text.trim()) {
         await ensureWritten(id);
         await updateEntry(id, { text });
       }
@@ -222,7 +225,9 @@ function editorBody(
   // which is the only place it exists; Escape still closes.
   const finish = () => {
     const upTo = edits;
+    if (draft) draft.asked = true;
     void saveNote().then(() => {
+      if (draft && !draft.written) return;
       // Not a form opened since, when the write was slow and this one was closed.
       if (savedEdits >= upTo && editor?.note === note) closeModal();
     });

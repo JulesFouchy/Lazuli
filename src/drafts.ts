@@ -1,8 +1,8 @@
 // New entries nothing has been put in yet.
 //
 // "New entry" opens the form without touching the disk: the folder is made by
-// the first thing worth keeping, a note or a picture, so a form closed as it
-// was opened leaves nothing behind.
+// the first thing worth keeping, a note or a picture, or by "Create entry", so
+// a form closed as it was opened leaves nothing behind.
 //
 // A draft stands in for its entry until a scan has found the real one. From
 // then on disk is the only authority, as it is for every other entry.
@@ -17,6 +17,8 @@ export interface Draft {
   written: Promise<void> | null;
   /** How many times pictures were put in it, the writes under way included. */
   pictures: number;
+  /** Whether "Create entry" asked for it, which makes even an empty one kept. */
+  asked: boolean;
 }
 
 const drafts = new Map<string, Draft>();
@@ -38,6 +40,7 @@ export async function startDraft(): Promise<string> {
     },
     written: null,
     pictures: 0,
+    asked: false,
   });
   return id;
 }

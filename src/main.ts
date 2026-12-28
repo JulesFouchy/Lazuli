@@ -1495,7 +1495,7 @@ function landOnViewerEntry(): void {
   card?.scrollIntoView({ block: "center" });
 }
 
-/** Open the form on a new entry, which exists once something is put in it. */
+/** Open the form on a new entry, which exists once it is created or filled in. */
 async function addEntry(): Promise<void> {
   try {
     const id = await startDraft();

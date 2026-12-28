@@ -18,7 +18,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - **Lazuli opens in its light theme** until you choose another. If you never touched the theme, yours changes too: Dark is in Settings.
 - **Settings asks for your name and picture only when one of your projects has entries by more than one person.** Nobody sees them before that.
 - **On a phone, Enter starts a new line in a note.** It used to close the entry. Back, or a tap outside, closes it and keeps what you wrote.
-- **A button to finish an entry**, beside its date: "Create entry" for a new one, "Update entry" for one you reopened. It closes the form; what you type is still saved as you go.
+- **A button to finish an entry**, beside its date: "Create entry" for a new one, "Update entry" for one you reopened. An entry can be created empty that way, to fill in later. It closes the form; what you type is still saved as you go.
 - On a phone, Create project is available from the first letter of the name, and Enter creates the project the first time you press it.
 - **A button to choose an image file**, in an entry and for a cover. Dropping an image and pasting one work as before.
 - On Android, the bands behind the status and navigation bars follow the theme.

@@ -533,8 +533,8 @@ pub struct DraftEntry {
 /// What a new entry starts from: an id of its own, and the journal day in
 /// progress.
 ///
-/// Writes nothing. The entry is created by the first thing put in it, so a form
-/// opened and closed again leaves no empty entry behind.
+/// Writes nothing. The entry is created by the first thing put in it, or by
+/// "Create entry", so a form opened and closed again leaves no empty entry behind.
 ///
 /// The 5am rule lives in the date: opening the app at 02:00 offers yesterday,
 /// which is nearly always the day the work belongs to.
