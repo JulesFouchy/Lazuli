@@ -8,6 +8,7 @@
 
 import { importImageBytes } from "./api";
 import { fileStamp } from "./dates";
+import { withPicture } from "./drafts";
 import { t } from "./i18n";
 import { el, focusWhenActive, toast, toastError } from "./ui";
 
@@ -210,7 +211,9 @@ async function capture(
   }
 
   try {
-    const saved = await importImageBytes(options.entryId, photoName(), blob);
+    const saved = await withPicture(options.entryId, () =>
+      importImageBytes(options.entryId, photoName(), blob),
+    );
     toast(t("Added {name}", { name: saved }));
     options.onChanged();
   } catch (err) {

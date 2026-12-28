@@ -40,19 +40,14 @@ export function visibleEntries(project: Project): Entry[] {
   return project.entries.filter((entry) => !isDeleting(entryKey(entry.id)));
 }
 
-/** The same entries in the order they appear on the page. */
-export function displayedEntries(
-  project: Project,
-  newestFirst: boolean,
-): Entry[] {
-  const entries = visibleEntries(project);
-  return newestFirst ? [...entries].reverse() : entries;
+/** The same entries in the order they appear on the page, newest first. */
+export function displayedEntries(project: Project): Entry[] {
+  return visibleEntries(project).reverse();
 }
 
 export function renderTimeline(
   project: Project,
   handlers: TimelineHandlers,
-  newestFirst: boolean,
   today: string | null,
 ): HTMLElement {
   const container = el("div", { class: "timeline__list" });
@@ -70,8 +65,7 @@ export function renderTimeline(
     return container;
   }
 
-  // Always reason about days and gaps oldest-first, then flip for display, so
-  // the arithmetic does not have to care which way the page runs.
+  // Days and gaps are worked out oldest first, then flipped for display.
   const days: Entry[][] = [];
   for (const entry of entries) {
     const day = days[days.length - 1];
@@ -88,29 +82,22 @@ export function renderTimeline(
         ),
       );
     }
-    pieces.push(daySection(project, day, handlers, newestFirst));
+    pieces.push(daySection(project, day, handlers));
   });
 
-  // Today joins the timeline only where the latest entry is what follows it.
-  // Read from the oldest, or with an entry dated ahead of today, there is no
-  // gap to label, and it stands apart instead.
+  // How long since the latest entry, a zero included. An entry dated ahead of
+  // today leaves no such gap to label, so the card stands apart instead.
   const latest = entries[entries.length - 1].journal_date;
-  const since = today && newestFirst ? daysBetween(latest, today) : -1;
+  const since = today ? daysBetween(latest, today) : -1;
   container.append(
-    since > 0
-      ? gapConnector(since)
-      : el("div", {
-          class: since === 0 ? "today__same-day" : "today__apart",
-        }),
+    since >= 0 ? gapConnector(since) : el("div", { class: "today__apart" }),
+    ...pieces.reverse(),
   );
-
-  container.append(...(newestFirst ? pieces.reverse() : pieces));
   return container;
 }
 
 /**
- * Today, at the top of the page whichever way it runs, and where an entry is
- * added.
+ * Today, at the top of the page, and where an entry is added.
  *
  * A click anywhere on it but the date adds one. The button has no handler of
  * its own: its click reaches the card's, and a second would add two entries.
@@ -156,7 +143,6 @@ function daySection(
   project: Project,
   entries: Entry[],
   handlers: TimelineHandlers,
-  newestFirst: boolean,
 ): HTMLElement {
   const sortable =
     entries.length > 1 && !entries.some((entry) => entry.conflict);
@@ -172,7 +158,7 @@ function daySection(
   return el(
     "div",
     { class: sortable ? "day day--sortable" : "day" },
-    ...(newestFirst ? cards.reverse() : cards),
+    ...cards.reverse(),
   );
 }
 
@@ -310,11 +296,8 @@ function entryCard(
     // paragraph cannot legally contain either — the browser would close the
     // `p` before them and the card's own text would end up outside it.
     !entry.conflict &&
-      el(
-        "div",
-        { class: entry.text ? "card__text" : "card__text card__text--empty" },
-        entry.text ? renderBlocks(entry.text) : t("No note yet"),
-      ),
+      !!entry.text &&
+      el("div", { class: "card__text" }, renderBlocks(entry.text)),
     // In place of the note, because the whole question is which note this is.
     !!entry.conflict && conflictChoice(entry, handlers),
     // No picture, no frame for one: an entry that is only a sentence is a

@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
 use tauri::{AppHandle, Emitter, Manager, State};
+use uuid::Uuid;
 
 use crate::atomic;
 use crate::authors;
@@ -18,7 +19,7 @@ use crate::conflicts;
 use crate::dates;
 use crate::lang::say;
 use crate::library;
-use crate::model::{is_image, DateFormat, Project, ProjectMeta, SortOrder};
+use crate::model::{is_image, DateFormat, Project, ProjectMeta};
 use crate::paths::{folder_name_for, is_named_after, unique_path};
 use crate::store::{self, ProjectStore};
 use crate::theme;
@@ -479,23 +480,6 @@ pub fn show_spelling_suggestions() -> CmdResult<()> {
     Ok(())
 }
 
-/// Which end of the timeline this project is read from. A property of the
-/// project: see [`SortOrder`].
-#[tauri::command]
-pub fn set_sort_order(
-    app: AppHandle,
-    state: State<AppState>,
-    order: SortOrder,
-) -> CmdResult<()> {
-    with_project(&app, &state, |open| {
-        let root = root_of(open);
-        let mut meta = store::read_meta(&root)?;
-        meta.sort_order = order;
-        store::write_meta(&root, &meta)
-    })?;
-    Ok(())
-}
-
 #[tauri::command]
 pub fn set_cover(
     app: AppHandle,
@@ -519,28 +503,48 @@ pub fn today() -> NaiveDate {
     dates::today()
 }
 
-/// Add an entry for `date`, defaulting to the journal day in progress.
+#[derive(Debug, Serialize)]
+pub struct DraftEntry {
+    pub id: Uuid,
+    pub date: NaiveDate,
+}
+
+/// What a new entry starts from: an id of its own, and the journal day in
+/// progress.
 ///
-/// The 5am rule lives in that default: opening the app at 02:00 offers
-/// yesterday, which is nearly always the day the work belongs to.
+/// Writes nothing. The entry is created by the first thing put in it, so a form
+/// opened and closed again leaves no empty entry behind.
+///
+/// The 5am rule lives in the date: opening the app at 02:00 offers yesterday,
+/// which is nearly always the day the work belongs to.
+#[tauri::command]
+pub fn draft_entry() -> DraftEntry {
+    DraftEntry {
+        id: Uuid::new_v4(),
+        date: dates::today(),
+    }
+}
+
+/// Add an empty entry under an id [`draft_entry`] gave.
 #[tauri::command]
 pub fn create_entry(
     app: AppHandle,
     state: State<AppState>,
-    date: Option<NaiveDate>,
-) -> CmdResult<String> {
-    let date = date.unwrap_or_else(dates::today);
+    id: Uuid,
+    date: NaiveDate,
+) -> CmdResult<()> {
     let avatar = avatar_path(&app);
     Ok(with_project(&app, &state, |open| {
         let root = root_of(open);
         let me = author(&app);
         // Writing to the project is what publishes the name, so that a project
         // only ever read does not gain a folder naming whoever looked at it.
-        if let Some((id, name)) = &me {
-            authors::publish(&root, id, name, avatar.as_deref());
+        if let Some((author_id, name)) = &me {
+            authors::publish(&root, author_id, name, avatar.as_deref());
         }
         store::create_entry(
             &root,
+            id,
             date,
             Local::now().fixed_offset(),
             me.as_ref().map(|(id, _)| id.as_str()),

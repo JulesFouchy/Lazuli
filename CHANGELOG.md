@@ -19,14 +19,16 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - **A long timeline of real photographs scrolls properly.** Cards and the image picker were decoding full-resolution pictures to draw them at a fraction of the size. Lazuli now keeps a small copy of each picture beside the project, in `.lazuli-thumbs/`, and shows that instead — about a tenth of the bytes on a real project. They are built in the background the first time you open a project and as each new picture is added, and a card falls back to the full-size picture until its copy is there. The viewer and the entry editor still show the original, because that is the one you opened them to look at.
 - **Lazuli speaks French.** It follows the language of your system, and Settings has a choice between the two.
 - **Drag the entries of a day into the order you want.** Press on a card that shares its day with another and move it up or down. The order is saved in the entries themselves, so it follows the project everywhere. An entry you move to another date goes to the end of that day.
-- **Today sits at the top of the timeline**, as a card with the date and the New entry button. Until 5am it is still the day before, as it is for the entries themselves.
+- **Today sits at the top of the timeline**, as a card with the date and the New entry button. Click anywhere on it to write today's entry; closing the form without a note or a picture adds nothing. Until 5am it is still the day before, as it is for the entries themselves.
 - **Bold, italic, code and strikethrough have shortcuts**: Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X, on the selection or the word the caret is in, in every field that takes Markdown. The same shortcut takes it off again.
 - **A project starts with its first entry.** There is no start date to set any more, so Day 1 is always the day of the earliest entry, and in a project whose start date was another day the day numbers shift to match. Lazuli 0.4.0 and older cannot open a project created from this version on.
 - **The banner is only the project's name.** The start date and the number of entries are gone from it, and with them the small text that was hard to read over a photograph.
 - **Tabs are gone.** The projects list is one list again. Projects you had filed under other tabs follow those of the first one, in the same order, and none is lost.
 - **The trash shows the pictures**, not only their names: a deleted image, or the chosen image of a deleted entry.
 - "Add project…" is now "Import project". It does the same thing: the project appears in the list and its folder stays where it is.
-- Appearance is now Settings. It and Trash are icons in the toolbar, and the order button just says Newest or Oldest.
+- **The timeline always runs newest first.** The button that reversed it is gone.
+- An entry with no note no longer says so: a picture alone is an entry.
+- Appearance is now Settings. It and Trash are icons in the toolbar.
 - **Zoom as far as you like in the viewer**, with Ctrl and the wheel or a pinch on a trackpad. A click still zooms in and out as before.
 - Right-click menus say what each choice does under its name, rather than in a tooltip.
 

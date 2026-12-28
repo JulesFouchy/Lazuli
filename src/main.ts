@@ -15,7 +15,6 @@ import {
   addProject,
   assetUrl,
   claimAuthor,
-  createEntry,
   defaultProjectsDir,
   forgetProject,
   journalToday,
@@ -28,7 +27,6 @@ import {
   restoreProject,
   setDayOrder,
   setProjectName,
-  setSortOrder,
   showSmall,
   startupProject,
   trashProject,
@@ -42,6 +40,7 @@ import {
   openContextMenu,
 } from "./context-menu";
 import { adoptDateFormat, onDateFormatChange } from "./dates";
+import { draftOf, forgetWritten, startDraft } from "./drafts";
 import { beginDrag } from "./drag";
 import {
   announceDeletion,
@@ -99,15 +98,12 @@ const root = appRoot();
 /** Everything the view needs. Rebuilt wholesale on every change. */
 interface AppState {
   project: Project | null;
-  /** A copy of the open project's `sort_order`, kept by [`adopt`]. */
-  newestFirst: boolean;
   /** The journal day in progress, or null until Rust has said. */
   today: string | null;
 }
 
 const state: AppState = {
   project: null,
-  newestFirst: true,
   today: null,
 };
 
@@ -123,13 +119,12 @@ async function readToday(): Promise<void> {
  * Put a project fresh from Rust on screen. The caller renders.
  *
  * Everything that reads as a preference but belongs to the project travels in
- * `lazuli.yaml` and so arrives with it, the date format and the sort order
- * included.
+ * `lazuli.yaml` and so arrives with it, the date format included.
  */
 function adopt(project: Project): void {
   state.project = project;
-  state.newestFirst = project.meta.sort_order === "newest";
   adoptDateFormat(project.meta.date_format);
+  forgetWritten(project);
 }
 
 /** The project list as last read, so redrawing the launch screen is instant. */
@@ -467,29 +462,6 @@ function banner(project: Project): HTMLElement {
   );
 }
 
-/**
- * Flip which end of the timeline comes first.
- *
- * Which end a project is read from is a property of the project, not of this
- * machine — a challenge is followed from day one and a work journal from what
- * happened last — so it is stored in `lazuli.yaml` beside the date format.
- *
- * Shown first and written afterwards: a click should not wait for a file write.
- * The rescan the write triggers says the same thing, so nothing moves when it
- * lands — unless the write failed, and then the page goes back to what is
- * actually on disk.
- */
-function toggleSortOrder(): void {
-  const previous = state.newestFirst;
-  state.newestFirst = !previous;
-  render();
-  void setSortOrder(state.newestFirst ? "newest" : "oldest").catch((err) => {
-    state.newestFirst = previous;
-    render();
-    toastError(t("Could not save the sort order"), err);
-  });
-}
-
 function timelineSection(project: Project): HTMLElement {
   return el(
     "main",
@@ -502,12 +474,6 @@ function timelineSection(project: Project): HTMLElement {
         openHere({ kind: "settings" }),
       ),
       iconButton("trash", t("Trash"), () => openHere({ kind: "trash" })),
-      el("button", {
-        class: "button button--ghost",
-        text: state.newestFirst ? t("Newest ↓") : t("Oldest ↑"),
-        title: t("Reverse the timeline"),
-        onclick: () => toggleSortOrder(),
-      }),
     ),
     renderTimeline(
       project,
@@ -521,7 +487,6 @@ function timelineSection(project: Project): HTMLElement {
         resolveConflict: (entry: Entry, version: number) =>
           settleConflict(entry, version),
       },
-      state.newestFirst,
       state.today,
     ),
   );
@@ -543,7 +508,8 @@ function dragEntry(
     onDrop: (index) => {
       if (index === before) return;
       const ids = cards().map((item) => item.dataset.entry ?? "");
-      arrangeDay(project, state.newestFirst ? ids.reverse() : ids);
+      // The page runs newest first, and the order is kept first to last.
+      arrangeDay(project, ids.reverse());
     },
     onStart: () => {
       dragging = true;
@@ -581,7 +547,8 @@ const editorContext: EditorContext = {
     if (!state.project) throw new Error("no project is open");
     return state.project;
   },
-  entry: (id) => state.project?.entries.find((e) => e.id === id) ?? null,
+  entry: (id) =>
+    state.project?.entries.find((e) => e.id === id) ?? draftOf(id)?.entry ?? null,
   refresh: () => render(),
   noteDeletion: (what, deleted) => {
     const offer: UndoOffer = { dismiss: () => {} };
@@ -600,7 +567,7 @@ const viewerContext: ViewerContext = {
   },
   entry: (id) => state.project?.entries.find((e) => e.id === id) ?? null,
   entries: () =>
-    state.project ? displayedEntries(state.project, state.newestFirst) : [],
+    state.project ? displayedEntries(state.project) : [],
   moved: (id) => noteViewerMoved(id),
 };
 
@@ -1326,12 +1293,13 @@ function landOnViewerEntry(): void {
   card?.scrollIntoView({ block: "center" });
 }
 
+/** Open the form on a new entry, which exists once something is put in it. */
 async function addEntry(): Promise<void> {
   try {
-    const id = await createEntry();
-    // The entry itself arrives via the rescan that the create triggers; open
-    // the editor once it has.
-    setTimeout(() => openHere({ kind: "entry", id }), 0);
+    const id = await startDraft();
+    // The second click of a double click, or a project left in the meantime.
+    if (isModalOpen() || !state.project) return;
+    openHere({ kind: "entry", id });
   } catch (err) {
     toastError(t("Could not add an entry"), err);
   }

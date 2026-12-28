@@ -850,11 +850,6 @@ body.dragging * {
   padding: 12px 18px;
 }
 
-/* The same distance as between two entries of one day. */
-.today__same-day {
-  height: 10px;
-}
-
 .today__apart {
   height: 28px;
 }
@@ -1109,11 +1104,6 @@ body.dragging * {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.card__text--empty {
-  color: var(--text-faint);
-  font-style: italic;
 }
 
 /* --- Markdown ------------------------------------------------------------
@@ -1493,11 +1483,6 @@ body.dragging * {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.viewer__text--empty {
-  color: var(--text-faint);
-  font-style: italic;
 }
 
 /* --- settings dialog ------------------------------------------------------ */
@@ -2054,10 +2039,6 @@ body.dragging * {
     gap: 2px;
   }
 
-  .timeline__toolbar .button--ghost {
-    padding: 8px;
-  }
-
   /* A third of a phone screen is too much to spend on the cover before the
      first entry. */
   .banner {
@@ -2112,7 +2093,7 @@ body.dragging * {
     gap: 0;
   }
 
-  .viewer__date {
+  .viewer__date:not(:only-child) {
     border-bottom: none;
     border-radius: var(--radius) var(--radius) 0 0;
     padding-bottom: 0;

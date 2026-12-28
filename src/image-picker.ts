@@ -8,6 +8,7 @@ import { importImageBytes, importImages, showSmall, trashImage } from "./api";
 import { cameraAvailable, openCamera, photoName, stopCamera } from "./camera";
 import { openContextMenu } from "./context-menu";
 import { fileStamp } from "./dates";
+import { withPicture } from "./drafts";
 import { t } from "./i18n";
 import { imageKey, isDeleting, markDeleting, unmarkDeleting } from "./pending";
 import { HAS_SYSTEM_PICTURES } from "./platform";
@@ -292,7 +293,9 @@ async function addFile(
   filename: string,
 ): Promise<void> {
   try {
-    const saved = await importImageBytes(options.entryId, filename, file);
+    const saved = await withPicture(options.entryId, () =>
+      importImageBytes(options.entryId, filename, file),
+    );
     toast(t("Added {name}", { name: saved }));
     options.onChanged();
   } catch (err) {
@@ -306,7 +309,11 @@ export async function addDroppedPaths(
   paths: string[],
 ): Promise<void> {
   try {
-    const saved = await importImages(entryId, paths);
+    // Asked of the names first, so that a file Rust would turn down does not
+    // turn a new entry into an empty one.
+    const saved = paths.some((path) => ROOTED_IMAGE.test(path))
+      ? await withPicture(entryId, () => importImages(entryId, paths))
+      : [];
     if (saved.length === 0) {
       toast(t("Nothing added: those files are not images Lazuli can show."));
       return;

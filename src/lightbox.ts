@@ -203,20 +203,15 @@ function drawCaption(entry: Entry): void {
   if (!viewer) return;
   viewer.caption.replaceChildren(
     el("div", { class: "viewer__date" }, dateToggle(entry)),
+  );
+  if (!entry.text) return;
+  viewer.caption.append(
     el(
       "div",
       { class: "viewer__note" },
       // A `div`, as on the card and for the same reason: the note can hold a
       // heading or a list, and a `p` cannot contain either.
-      el(
-        "div",
-        {
-          class: entry.text
-            ? "viewer__text"
-            : "viewer__text viewer__text--empty",
-        },
-        entry.text ? renderBlocks(entry.text) : t("No note yet"),
-      ),
+      el("div", { class: "viewer__text" }, renderBlocks(entry.text)),
     ),
   );
 }

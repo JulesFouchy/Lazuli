@@ -10,6 +10,7 @@ import type { Entry, Project } from "./api";
 import { setCover, trashEntry, updateEntry } from "./api";
 import { stopCamera } from "./camera";
 import { formatRealWorld } from "./dates";
+import { draftOf, ensureWritten, type Draft } from "./drafts";
 import { t } from "./i18n";
 import { renderImagePicker } from "./image-picker";
 import {
@@ -39,8 +40,11 @@ interface OpenEditor {
   pickerHost: HTMLElement;
   /** What the picker was last drawn from, so it is rebuilt only when it changed. */
   pickerSignature: string;
-  /** Write the note now rather than when the debounce next fires. */
-  flushNote: () => void;
+  /**
+   * Write the note now rather than when the debounce next fires. Resolves once
+   * no save is under way.
+   */
+  flushNote: () => Promise<void>;
 }
 
 let editor: OpenEditor | null = null;
@@ -68,7 +72,10 @@ export function openEntryEditor(id: string, context: EditorContext): void {
   const entry = context.entry(id);
   if (!entry) return;
 
-  const built = editorBody(entry, context);
+  // Held for as long as the form is open: `draftOf` stops answering once a scan
+  // has found the entry.
+  const draft = draftOf(id);
+  const built = editorBody(entry, draft, context);
   openModal({
     // No header: the date was in it and in the field at the bottom, and the
     // field is the one that can be edited. Escape, Back and the backdrop
@@ -78,7 +85,8 @@ export function openEntryEditor(id: string, context: EditorContext): void {
     onClose: () => {
       // Escape, the backdrop and Back all land here. Whatever is still sitting
       // in the debounce is written rather than lost.
-      editor?.flushNote();
+      const saved = editor?.flushNote();
+      if (draft) void saved?.then(() => discardIfEmpty(draft, context));
       // Closing the dialog on an open preview leaves nothing to stop it.
       stopCamera();
       editor = null;
@@ -92,6 +100,16 @@ export function openEntryEditor(id: string, context: EditorContext): void {
 }
 
 /**
+ * Take back a new entry whose note was typed and then erased.
+ *
+ * One nothing was ever put in was never written, so there is nothing to undo.
+ */
+function discardIfEmpty(draft: Draft, context: EditorContext): void {
+  if (!draft.written || draft.pictures > 0 || draft.entry.text.trim()) return;
+  moveToTrash(draft.entry, context);
+}
+
+/**
  * Bring the open editor up to date after a rescan.
  *
  * Updates each field rather than replacing the body, and skips whichever field
@@ -102,6 +120,8 @@ export function refreshEntryEditor(id: string, context: EditorContext): void {
   // Not the editor on screen — or none is. Reopening one the user has closed
   // would be worse than doing nothing.
   if (!editor || editor.id !== id) return;
+  // Not found on disk yet, so the scan has nothing to say about it.
+  if (draftOf(id)) return;
 
   const entry = context.entry(id);
   if (!entry) {
@@ -131,6 +151,7 @@ export function refreshEntryEditor(id: string, context: EditorContext): void {
 
 function editorBody(
   entry: Entry,
+  draft: Draft | undefined,
   context: EditorContext,
 ): { node: HTMLElement; fields: OpenEditor } {
   const id = entry.id;
@@ -143,26 +164,41 @@ function editorBody(
   }) as HTMLInputElement;
 
   dateInput.addEventListener("change", () => {
-    if (!dateInput.value) return;
-    void updateEntry(id, { date: dateInput.value }).catch((err) =>
-      toastError(t("Could not change the date"), err),
-    );
+    const date = dateInput.value;
+    if (!date) return;
+    if (draft) {
+      draft.entry.journal_date = date;
+      // A date alone is not an entry: it is written with the note or picture.
+      if (!draft.written) return;
+    }
+    void ensureWritten(id)
+      .then(() => updateEntry(id, { date }))
+      .catch((err) => toastError(t("Could not change the date"), err));
   });
 
   let timer: number | undefined;
-  const saveNote = async () => {
-    window.clearTimeout(timer);
-    timer = undefined;
+  let saving = Promise.resolve();
+  const writeNote = async (text: string) => {
+    if (draft) {
+      draft.entry.text = text;
+      if (!draft.written && !text.trim()) return;
+    }
     try {
-      await updateEntry(id, { text: note.value() });
+      await ensureWritten(id);
+      await updateEntry(id, { text });
     } catch (err) {
       toastError(t("Could not save the note"), err);
     }
   };
-  /** Write now if a save is still waiting on the debounce, otherwise do nothing. */
-  const flushNote = () => {
-    if (timer !== undefined) void saveNote();
+  const saveNote = () => {
+    window.clearTimeout(timer);
+    timer = undefined;
+    const text = note.value();
+    // One after the other, so the last one typed is the last one written.
+    saving = saving.then(() => writeNote(text));
+    return saving;
   };
+  const flushNote = () => (timer === undefined ? saving : saveNote());
 
   const note = markdownInput({
     class: "input md-input--note",
@@ -249,13 +285,16 @@ function imagePicker(entry: Entry, context: EditorContext): HTMLElement {
 export function deleteEntry(id: string, context: EditorContext): void {
   const entry = context.entry(id);
   if (!entry) return;
-
-  const key = entryKey(id);
-  markDeleting(key);
   closeModal();
+  moveToTrash(entry, context);
+}
+
+function moveToTrash(entry: Entry, context: EditorContext): void {
+  const key = entryKey(entry.id);
+  markDeleting(key);
   context.refresh();
 
-  const deleted = trashEntry(id).then(
+  const deleted = trashEntry(entry.id).then(
     () => true,
     (err) => {
       toastError(t("Could not delete the entry"), err);

@@ -17,7 +17,7 @@ use crate::authors;
 use crate::conflicts;
 use crate::lang::say;
 use crate::model::{
-    is_image, DateFormat, Entry, EntryFrontmatter, Project, ProjectMeta, SortOrder,
+    is_image, DateFormat, Entry, EntryFrontmatter, Project, ProjectMeta,
 };
 
 pub const META_FILE: &str = "lazuli.yaml";
@@ -513,14 +513,13 @@ pub fn create_project(root: &Path, name: &str) -> Result<ProjectMeta> {
         name: name.to_owned(),
         cover: None,
         date_format: DateFormat::default(),
-        sort_order: SortOrder::default(),
         rest: Default::default(),
     };
     write_meta(root, &meta)?;
     Ok(meta)
 }
 
-/// Create an entry folder with an empty `entry.md`, returning its id.
+/// Create an entry folder with an empty `entry.md`, under a new `id`.
 ///
 /// `date` is the day the entry is about; `created` is the moment it was made,
 /// which is only ever used to order entries that share a day. `author` is who
@@ -528,12 +527,15 @@ pub fn create_project(root: &Path, name: &str) -> Result<ProjectMeta> {
 /// worked out afterwards.
 pub fn create_entry(
     root: &Path,
+    id: uuid::Uuid,
     date: NaiveDate,
     created: DateTime<FixedOffset>,
     author: Option<&str>,
-) -> Result<String> {
-    let id = uuid::Uuid::new_v4().to_string();
-    let dir = root.join(ENTRIES_DIR).join(&id);
+) -> Result<()> {
+    let dir = entry_dir(root, &id.to_string());
+    if dir.join(ENTRY_FILE).exists() {
+        bail!("there is already an entry {id}");
+    }
     fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
     write_entry_file(
         &dir,
@@ -546,8 +548,7 @@ pub fn create_entry(
             rest: Default::default(),
         },
         "",
-    )?;
-    Ok(id)
+    )
 }
 
 pub fn entry_dir(root: &Path, id: &str) -> PathBuf {
@@ -726,6 +727,18 @@ mod tests {
     use super::*;
     use crate::model::ProjectMeta;
 
+    /// The real one, under an id nothing else has.
+    fn create_entry(
+        root: &Path,
+        date: NaiveDate,
+        created: DateTime<FixedOffset>,
+        author: Option<&str>,
+    ) -> Result<String> {
+        let id = uuid::Uuid::new_v4();
+        super::create_entry(root, id, date, created, author)?;
+        Ok(id.to_string())
+    }
+
     struct TempDir(PathBuf);
 
     impl TempDir {
@@ -780,6 +793,21 @@ mod tests {
     fn missing_frontmatter_is_an_error_not_a_silent_empty_entry() {
         assert!(split_frontmatter("Just a sentence.\n").is_err());
         assert!(split_frontmatter("---\ncreated: x\n").is_err());
+    }
+
+    #[test]
+    fn creating_an_entry_never_overwrites_one() {
+        let dir = TempDir::new("create-twice");
+        create_project(&dir.0, "Bench").expect("should create a project");
+        let id = uuid::Uuid::new_v4();
+        let create = || {
+            super::create_entry(&dir.0, id, date(2026, 7, 9), ts("2026-07-09T21:00:00+02:00"), None)
+        };
+        create().expect("should add entry");
+        update_entry(&dir.0, &id.to_string(), None, Some("Kept."), None).expect("should update");
+
+        assert!(create().is_err());
+        assert_eq!(read_project(&dir.0).expect("should read").entries[0].text, "Kept.");
     }
 
     #[test]
@@ -1510,7 +1538,6 @@ mod tests {
             name: "Woodworking bench".into(),
             cover: Some("sunset-take2.jpg".into()),
             date_format: DateFormat::Day,
-            sort_order: SortOrder::Oldest,
             rest: Default::default(),
         };
         let yaml = serde_yaml::to_string(&meta).expect("should serialise");
