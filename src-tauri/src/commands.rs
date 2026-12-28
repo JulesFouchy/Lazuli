@@ -1035,7 +1035,7 @@ pub struct ListedProject {
 
 /// List a project folder without opening it.
 ///
-/// What the launch screen's "Import project…" does: the folder joins the list and
+/// What the launch screen's "Import project" does: the folder joins the list and
 /// the user picks their moment to go into it, rather than being taken there by
 /// having pointed at it once.
 #[tauri::command]

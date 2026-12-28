@@ -206,13 +206,13 @@ function launchView(): HTMLElement {
       { class: "launch__actions" },
       el("button", {
         class: "button button--primary",
-        text: t("New project…"),
+        text: t("New project"),
         onclick: () => newProject(),
       }),
       PROJECTS_LIVE_ANYWHERE
         ? el("button", {
             class: "button",
-            text: t("Import project…"),
+            text: t("Import project"),
             onclick: () => void importProject(),
           })
         : null,

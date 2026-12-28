@@ -39,7 +39,7 @@ Nothing is thrown away on your behalf: every image you tried for an entry stays 
 
 Lazuli does not sync anything itself. A project is a folder, so it goes wherever a folder can go: put it somewhere that keeps folders in step, and every device and every person that folder reaches has the project.
 
-- **Your own computers:** Dropbox, OneDrive, iCloud Drive, Google Drive for Desktop or Syncthing. Put the project folder inside the synced folder and open it from there with **Import project…**.
+- **Your own computers:** Dropbox, OneDrive, iCloud Drive, Google Drive for Desktop or Syncthing. Put the project folder inside the synced folder and open it from there with **Import project**.
 - **Other people:** a shared folder in any of those, or a git repository. A journal kept in the repository of the project it is about is the natural case — commit and pull it like any other file. Commit `.lazuli-thumbs/` and `.lazuli-trash/` too: the trash is how another checkout learns that an entry was deleted.
 - **An Android phone:** projects are in `Documents/Lazuli`, which any syncer that writes to a folder can keep in step — Syncthing or FolderSync, say. It is not released yet.
 

@@ -24,7 +24,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - **The banner is only the project's name.** The start date and the number of entries are gone from it, and with them the small text that was hard to read over a photograph.
 - **Tabs are gone.** The projects list is one list again. Projects you had filed under other tabs follow those of the first one, in the same order, and none is lost.
 - **The trash shows the pictures**, not only their names: a deleted image, or the chosen image of a deleted entry.
-- "Add project…" is now "Import project…". It does the same thing: the project appears in the list and its folder stays where it is.
+- "Add project…" is now "Import project". It does the same thing: the project appears in the list and its folder stays where it is.
 - Appearance is now Settings. It and Trash are icons in the toolbar, and the order button just says Newest or Oldest.
 - **Zoom as far as you like in the viewer**, with Ctrl and the wheel or a pinch on a trackpad. A click still zooms in and out as before.
 - Right-click menus say what each choice does under its name, rather than in a tooltip.

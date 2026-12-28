@@ -52,8 +52,8 @@ const unbroken = (french: string): string =>
 
 const FRENCH = {
   // The launch screen
-  "New project…": "Nouveau projet…",
-  "Import project…": "Importer un projet…",
+  "New project": "Nouveau projet",
+  "Import project": "Importer un projet",
   "Nothing opened yet.": "Rien d’ouvert pour l’instant.",
   Delete: "Supprimer",
   Forget: "Oublier",
@@ -82,7 +82,6 @@ const FRENCH = {
   "Allow access…": "Autoriser l’accès…",
 
   // Creating a project
-  "New project": "Nouveau projet",
   "Project name": "Nom du projet",
   "Create project": "Créer le projet",
   "Choose where to keep it.": "Choisissez où le garder.",
