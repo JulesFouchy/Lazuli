@@ -258,9 +258,8 @@ function launchView(): HTMLElement {
     ),
   );
 
-  // The strip above the list: one heading while there is a single tab, a row
-  // of tabs once there is more than one. The + is outside the tabs themselves
-  // so that a tab dragged to the end lands before it and not after it.
+  // The + is outside the tabs themselves so that a tab dragged to the end lands
+  // before it and not after it.
   const tabsBox = el("div", { class: "tabs" });
   const strip = el(
     "div",
@@ -290,7 +289,6 @@ function launchView(): HTMLElement {
 
   const paint = (tabs: ProjectTab[]) => {
     const showing = currentTab(tabs);
-    strip.classList.toggle("launch__strip--bare", tabs.length < 2);
     tabsBox.replaceChildren(
       ...tabs.map((_, index) => tabButton(tabs, index, showing, tabsBox)),
     );
@@ -323,7 +321,11 @@ function launchView(): HTMLElement {
   // list for a frame first.
   if (knownTabs) paint(knownTabs);
   void readTabs()
-    .then(() => paint(knownTabs ?? []))
+    // Left alone for the same reasons `render` leaves it alone: this answer can
+    // land after a double-click has already turned a tab into a field.
+    .then(() => {
+      if (!dragging && !namingTab) paint(knownTabs ?? []);
+    })
     // Without this a failure leaves the screen looking like a first run. It
     // happens: the window can be up and asking before the backend is ready.
     .catch((err) => toastError(t("Could not read the project list"), err));
@@ -357,7 +359,13 @@ function tabButton(
     class: `tab${index === showing ? " tab--active" : ""}`,
     // The name the first tab is born with is the app's until it is changed.
     text: tab.name === "Projects" ? t("Projects") : tab.name,
-    onclick: () => showTab(index),
+    // The second click of a double-click renames. Read off the click count
+    // rather than from a `dblclick` listener, because the first click redraws
+    // the strip and the second lands on another element.
+    onclick: (event: Event) =>
+      (event as MouseEvent).detail === 2
+        ? renameTabInPlace(button, tab, index)
+        : showTab(index),
     onpointerdown: (event: Event) =>
       beginDrag(event as PointerEvent, {
         node: button,
