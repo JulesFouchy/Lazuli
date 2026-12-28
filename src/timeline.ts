@@ -9,7 +9,8 @@ import {
   formatGap,
   toggleDateFormat,
 } from "./dates";
-import { openContextMenu } from "./context-menu";
+import { isCut } from "./clipboard";
+import { openContextMenu, type MenuItem } from "./context-menu";
 import { t } from "./i18n";
 import { plainText, renderBlocks } from "./markdown";
 import { entryKey, isDeleting } from "./pending";
@@ -24,6 +25,10 @@ export interface TimelineHandlers {
   /** A click anywhere else on the card. */
   editEntry: (entry: Entry) => void;
   deleteEntry: (entry: Entry) => void;
+  cutEntry: (entry: Entry) => void;
+  copyEntry: (entry: Entry) => void;
+  /** Paste, when there is an entry to. */
+  pasteItems: () => MenuItem[];
   /** A press on a card that shares its day, which may become a drag. */
   dragEntry: (event: PointerEvent, card: HTMLElement) => void;
   /** Settle an entry that arrived in more than one version. */
@@ -257,10 +262,13 @@ function entryCard(
   showAuthors: boolean,
   handlers: TimelineHandlers,
 ): HTMLElement {
+  const classes = ["card"];
+  if (entry.conflict) classes.push("card--conflicted");
+  if (isCut(project.root, entry.id)) classes.push("card--cut");
   const card = el(
     "article",
     {
-      class: entry.conflict ? "card card--conflicted" : "card",
+      class: classes.join(" "),
       // So the viewer can put the page back on whichever card it ended on.
       "data-entry": entry.id,
       // The card edits, the picture views. Everything on a card other than the
@@ -272,6 +280,14 @@ function entryCard(
       onclick: () => handlers.editEntry(entry),
       oncontextmenu: (event: Event) =>
         openContextMenu(event as MouseEvent, [
+          // Not an entry in two versions, which is a question to answer first.
+          ...(entry.conflict
+            ? []
+            : [
+                { label: t("Cut"), run: () => handlers.cutEntry(entry) },
+                { label: t("Copy"), run: () => handlers.copyEntry(entry) },
+              ]),
+          ...handlers.pasteItems(),
           {
             label: t("Delete"),
             danger: true,

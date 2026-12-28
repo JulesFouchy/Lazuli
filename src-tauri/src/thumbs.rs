@@ -93,6 +93,13 @@ pub fn build_one(root: &Path, image: &Path) -> bool {
     write_thumbnail(&destination, &bytes).is_ok()
 }
 
+/// Make the thumbnails one entry's pictures are missing.
+pub fn build_entry(root: &Path, id: &str) {
+    for image in files_in(&root.join(ENTRIES_DIR).join(id)) {
+        build_one(root, &image);
+    }
+}
+
 /// Whether `thumbnail` is there and no older than the picture it is of.
 ///
 /// The modification time is only ever asked of two files on the same machine,

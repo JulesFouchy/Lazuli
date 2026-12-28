@@ -6,7 +6,8 @@
 
 import { importImageBytes, importImages, showSmall, trashImage } from "./api";
 import { cameraAvailable, openCamera, photoName, stopCamera } from "./camera";
-import { openContextMenu } from "./context-menu";
+import { copiedImage, hold } from "./clipboard";
+import { openContextMenu, type MenuItem } from "./context-menu";
 import { fileStamp } from "./dates";
 import { withPicture } from "./drafts";
 import { t } from "./i18n";
@@ -31,7 +32,15 @@ export interface PickerOptions {
 }
 
 export function renderImagePicker(options: PickerOptions): HTMLElement {
-  const zone = el("div", { class: "dropzone" });
+  const zone = el("div", {
+    class: "dropzone",
+    oncontextmenu: (event: Event) => {
+      // A thumbnail's own menu has already answered.
+      if (event.defaultPrevented) return;
+      const items = pasteItems(options);
+      if (items.length > 0) openContextMenu(event as MouseEvent, items);
+    },
+  });
 
   // Rebuilding the picker leaves any preview that was in it off the page, and
   // a stream nobody stopped keeps the camera light on.
@@ -133,6 +142,8 @@ function thumbnail(filename: string, options: PickerOptions): HTMLElement {
       // that chooses it.
       oncontextmenu: (event: Event) =>
         openContextMenu(event as MouseEvent, [
+          { label: t("Copy"), run: () => copyImage(filename, options) },
+          ...pasteItems(options),
           {
             label: t("Delete"),
             danger: true,
@@ -155,6 +166,30 @@ function thumbnail(filename: string, options: PickerOptions): HTMLElement {
     // No badge: the accent outline already says which one is chosen, and a
     // label over the corner of a small square hides part of the picture.
   );
+}
+
+function copyImage(filename: string, options: PickerOptions): void {
+  const path = `${options.directory}/${filename}`;
+  hold({ kind: "image", path });
+  // The path as text is what the paste listener below takes, so Ctrl+V works
+  // too. Not on a phone, which has no Ctrl+V and announces every copy.
+  if (!HAS_SYSTEM_PICTURES) {
+    void navigator.clipboard.writeText(path).catch(() => {});
+  }
+  // An entry that was cut no longer is.
+  options.onChanged();
+}
+
+/** Paste, when there is a picture to. */
+function pasteItems(options: PickerOptions): MenuItem[] {
+  const path = copiedImage();
+  if (!path) return [];
+  return [
+    {
+      label: t("Paste"),
+      run: () => void addDroppedPaths(options.entryId, [path]),
+    },
+  ];
 }
 
 async function deleteImage(

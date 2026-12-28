@@ -123,9 +123,11 @@ function nameOf({ what }: TrashedItem): string {
   }
   // The calendar date even in a project that reads in day numbers: those are
   // places on a timeline this has left.
-  return [what.date && formatRealWorld(what.date), text || t("No note")]
-    .filter(Boolean)
-    .join(" — ");
+  return (
+    [what.date && formatRealWorld(what.date), text]
+      .filter(Boolean)
+      .join(" — ") || t("No note")
+  );
 }
 
 /** "Deleted 3 days ago", and how long is left. */

@@ -21,6 +21,7 @@ pub mod paths;
 pub mod store;
 pub mod theme;
 pub mod thumbs;
+pub mod transfer;
 pub mod trashcan;
 /// Desktop only. An app on a phone is updated by the store it came from, there
 /// is no `tauri-plugin-updater` for either mobile platform, and Play forbids an
@@ -111,6 +112,7 @@ pub fn run() {
             commands::import_image_bytes,
             commands::trash_image,
             commands::trash_entry,
+            commands::paste_entry,
             commands::undo_delete,
             commands::rescan_now,
             commands::startup_project,

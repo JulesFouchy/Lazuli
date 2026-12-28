@@ -420,7 +420,7 @@ fn move_path(from: &Path, to: &Path) -> Result<()> {
     .with_context(|| format!("removing {} after copying it", from.display()))
 }
 
-fn copy_recursively(from: &Path, to: &Path) -> Result<()> {
+pub fn copy_recursively(from: &Path, to: &Path) -> Result<()> {
     if from.is_file() {
         fs::copy(from, to)?;
         return Ok(());

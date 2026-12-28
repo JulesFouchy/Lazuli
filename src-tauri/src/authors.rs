@@ -238,6 +238,44 @@ pub fn publish(root: &Path, id: &str, name: &str, avatar: Option<&Path>) {
     }
 }
 
+/// Bring author `id`'s record from one project into another that has none, for
+/// an entry of theirs going the same way.
+///
+/// With the records its `same_as` leads to, or the entry would show the name of
+/// somebody the author has said they also are. Without the name chosen for the
+/// project it comes from, which is for that project alone.
+///
+/// Failure costs the entry its name on the card and nothing else, so it is not
+/// reported, as in [`publish`].
+pub fn carry(from: &Path, to: &Path, id: &str) {
+    let mut next = Some(id.to_owned());
+    while let Some(id) = next {
+        let source = from.join(AUTHORS_DIR).join(&id);
+        let folder = to.join(AUTHORS_DIR).join(&id);
+        // Also what ends a loop of records naming each other.
+        if folder.join(PROFILE_FILE).exists() {
+            return;
+        }
+        let Ok(mut profile) = read_profile(&source) else {
+            return;
+        };
+        profile.display_name = None;
+        let Ok(yaml) = serde_yaml::to_string(&profile) else {
+            return;
+        };
+        if fs::create_dir_all(&folder).is_err() {
+            return;
+        }
+        if let Some(avatar) = &profile.avatar {
+            let _ = fs::copy(source.join(avatar), folder.join(avatar));
+        }
+        if atomic::write(&folder.join(PROFILE_FILE), yaml).is_err() {
+            return;
+        }
+        next = profile.same_as;
+    }
+}
+
 fn read_profile(folder: &Path) -> Result<Profile> {
     let path = folder.join(PROFILE_FILE);
     let contents =

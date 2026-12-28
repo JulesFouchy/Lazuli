@@ -20,6 +20,7 @@ import {
   listedProjects,
   moveProject,
   openProject,
+  pasteEntry,
   rescanNow,
   resolveConflict,
   restoreListing,
@@ -34,10 +35,12 @@ import {
   unclaimedAuthors,
 } from "./api";
 import { whileBusy } from "./busy";
+import { cutOrCopiedEntry, hold, holdNothing, projectMoved } from "./clipboard";
 import {
   closeContextMenu,
   isContextMenuOpen,
   openContextMenu,
+  type MenuItem,
 } from "./context-menu";
 import { adoptDateFormat, onDateFormatChange } from "./dates";
 import { draftOf, forgetWritten, startDraft } from "./drafts";
@@ -519,6 +522,9 @@ function timelineSection(project: Project): HTMLElement {
         editEntry: (entry: Entry) => openHere({ kind: "entry", id: entry.id }),
         deleteEntry: (entry: Entry) =>
           deleteEntry(entry.id, editorContext),
+        cutEntry: (entry: Entry) => holdEntry(project, entry, true),
+        copyEntry: (entry: Entry) => holdEntry(project, entry, false),
+        pasteItems,
         dragEntry: (event, card) => dragEntry(project, event, card),
         resolveConflict: (entry: Entry, version: number) =>
           settleConflict(entry, version),
@@ -527,6 +533,72 @@ function timelineSection(project: Project): HTMLElement {
     ),
   );
 }
+
+// --- cutting, copying and pasting entries -----------------------------------
+
+function holdEntry(project: Project, entry: Entry, cut: boolean): void {
+  hold({ kind: "entry", root: project.root, id: entry.id, cut });
+  // The card that was cut is dimmed, and one cut before it no longer is.
+  render();
+}
+
+/** Paste, when there is an entry to. */
+function pasteItems(): MenuItem[] {
+  return cutOrCopiedEntry()
+    ? [{ label: t("Paste"), run: () => void pasteHere() }]
+    : [];
+}
+
+async function pasteHere(): Promise<void> {
+  const held = cutOrCopiedEntry();
+  const project = state.project;
+  if (!held || !project) return;
+  // Already where it is being moved to.
+  if (held.cut && held.root === project.root) {
+    holdNothing();
+    render();
+    return;
+  }
+  const asked = opensAsked;
+  // Let go of before the answer, so a second Paste cannot ask for it again.
+  if (held.cut) holdNothing();
+  try {
+    const id = await whileBusy(pasteEntry(held.root, held.id, held.cut));
+    if (asked !== opensAsked) return;
+    offerProjectUndo(t("Pasted"), Promise.resolve(true));
+    pasted = id;
+    showPasted();
+  } catch (err) {
+    if (held.cut && !cutOrCopiedEntry()) hold(held);
+    toastError(t("Could not paste that entry"), err);
+  }
+}
+
+/**
+ * The entry just pasted, until the page has been put on it: it keeps its date,
+ * which may be far from where Paste was pressed.
+ */
+let pasted: string | null = null;
+
+/** The rescan that brings the card may come before the paste answers, or after. */
+function showPasted(): void {
+  if (!pasted) return;
+  const card = root.querySelector(`[data-entry="${CSS.escape(pasted)}"]`);
+  if (!card) return;
+  pasted = null;
+  card.scrollIntoView({ block: "nearest" });
+}
+
+// The page around the cards. On the document, because a short project does not
+// fill the window. A card's own menu has already answered for a press on it.
+document.addEventListener("contextmenu", (event) => {
+  if (event.defaultPrevented || !state.project || isModalOpen()) return;
+  const target = event.target as Element;
+  // A field keeps the menu the system gives it, with a Paste of its own.
+  if (target.closest("[contenteditable], input, textarea")) return;
+  const items = pasteItems();
+  if (items.length > 0) openContextMenu(event, items);
+});
 
 /** Drag an entry among the others of its day. */
 function dragEntry(
@@ -1112,6 +1184,7 @@ function here(): Place {
  * folder that is no longer there and silently do nothing.
  */
 function followRename(from: string, to: string): void {
+  projectMoved(from, to);
   for (const place of history) {
     if (place.project === from) place.project = to;
   }
@@ -1418,7 +1491,8 @@ async function runUndo(): Promise<void> {
 }
 
 /**
- * Take back the last deletion made inside a project, or conflict settled there.
+ * Take back the last deletion or paste made inside a project, or conflict
+ * settled there.
  *
  * A toast's own Undo button comes straight here: the toast can outlive the
  * project's page, and Rust keeps the project open behind the launch screen.
@@ -1464,6 +1538,7 @@ void listen<Project>("project-changed", (event) => {
   // different project arrives through an open, not through a rescan.
   if (was && was !== event.payload.root) followRename(was, event.payload.root);
   render();
+  showPasted();
   const modal = here().modal;
   if (modal?.kind === "entry") refreshEntryEditor(modal.id, editorContext);
   else if (modal?.kind === "view") refreshLightbox(modal.id, viewerContext);

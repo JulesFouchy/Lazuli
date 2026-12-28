@@ -963,6 +963,11 @@ body.dragging * {
   white-space: nowrap;
 }
 
+/* Cut, and still here until it is pasted somewhere. */
+.card--cut {
+  opacity: 0.5;
+}
+
 /* An entry that arrived twice. Outlined rather than tinted: it is a question
    waiting for an answer, not a failure, and the timeline should still read as a
    timeline while one sits in it. */
@@ -1640,17 +1645,31 @@ body.dragging * {
   box-shadow: 0 0 0 2px var(--accent);
 }
 
-/* The native colour well, sized to match the presets beside it. */
+/* The native colour well, sized to match the presets beside it once its ring is
+   counted.
+
+   The element is the colour alone, and the rings are drawn around it. A border
+   with padding inside it puts the two edges of the gap on whole pixels one by
+   one, so at 125% the colour sat off centre by one of them. */
 .swatch--custom {
   appearance: none;
   background: none;
   cursor: pointer;
-  border: 1px dashed var(--line-strong);
+  width: 26px;
+  height: 26px;
+  margin: 3px;
+  border: none;
   box-shadow: none;
 }
 
+/* Leaving the outline a focused control gets to show. */
+.swatch--custom:not(:focus-visible) {
+  outline: 1px dashed var(--line-strong);
+  outline-offset: 2px;
+}
+
 .swatch--custom::-webkit-color-swatch-wrapper {
-  padding: 2px;
+  padding: 0;
 }
 
 .swatch--custom::-webkit-color-swatch {
@@ -1665,29 +1684,11 @@ body.dragging * {
    get. The dash goes with it: a dashed edge says "no colour picked here yet",
    and by this point there is one. */
 .swatch--custom[data-chosen="true"] {
-  border: 2px solid var(--bg-raised);
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 3px var(--bg-raised), 0 0 0 5px var(--accent);
 }
 
-/* A live sample of what the accent will look like in use, so the choice is
-   made against real controls rather than against a circle. */
-.settings__preview {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
-  border-radius: var(--radius);
-  background: var(--bg-sunken);
-  border: 1px solid var(--line);
-  flex-wrap: wrap;
-}
-
-.settings__sample-date {
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent-text);
-  white-space: nowrap;
+.swatch--custom[data-chosen="true"]:not(:focus-visible) {
+  outline: none;
 }
 
 /* --- image picker -------------------------------------------------------- */

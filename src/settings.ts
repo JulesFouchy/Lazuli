@@ -216,13 +216,6 @@ export function openSettingsDialog(
       { class: "field" },
       el("label", { text: t("Accent") }),
       swatchRow,
-      el(
-        "div",
-        { class: "settings__preview" },
-        el("span", { class: "settings__sample-date", text: t("Day {day}", { day: 12 }) }),
-        el("button", { class: "button button--primary", text: t("New entry") }),
-        el("button", { class: "button", text: t("Settings") }),
-      ),
     ),
     el(
       "div",

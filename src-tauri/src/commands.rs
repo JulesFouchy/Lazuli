@@ -26,6 +26,7 @@ use crate::paths::{folder_after_rename, folder_name_for, unique_path};
 use crate::store::{self, ProjectStore};
 use crate::theme;
 use crate::thumbs;
+use crate::transfer;
 use crate::trashcan;
 use crate::watch::{self, ProjectWatcher};
 
@@ -54,6 +55,10 @@ enum Undoable {
         id: String,
         settled: conflicts::Settled,
     },
+    /// A copied entry pasted, by the id of the copy.
+    Copying(String),
+    /// A cut entry pasted.
+    Moving(transfer::Moved),
 }
 
 /// One deleted thing, remembered so Ctrl+Z can put it back.
@@ -836,6 +841,47 @@ pub fn trash_entry(app: AppHandle, state: State<AppState>, id: String) -> CmdRes
     Ok(())
 }
 
+/// Paste entry `id` of the project at `from` into the open one, returning the
+/// id it has there. `cut` moves the entry; otherwise it is copied.
+///
+/// Off the main thread, since an entry may hold many pictures and the other
+/// project may be on another drive.
+#[tauri::command]
+pub async fn paste_entry(
+    app: AppHandle,
+    from: PathBuf,
+    id: String,
+    cut: bool,
+) -> CmdResult<String> {
+    Ok(off_thread(move || {
+        let state = app.state::<AppState>();
+        let avatar = avatar_path(&app);
+        let (root, pasted) = with_project(&app, &state, |open| {
+            let root = root_of(open);
+            // As in `create_entry`: this writes to the project.
+            if let Some((author_id, name)) = author(&app) {
+                authors::publish(&root, &author_id, &name, avatar.as_deref());
+            }
+            let (pasted, record) = if cut {
+                let moved = transfer::move_entry(&from, &id, &root)?;
+                (moved.id.clone(), Undoable::Moving(moved))
+            } else {
+                let now = Local::now().fixed_offset();
+                let copy = transfer::copy_entry(&from, &id, &root, now)?;
+                (copy.clone(), Undoable::Copying(copy))
+            };
+            push_undo(open, record);
+            Ok((root, pasted))
+        })?;
+        // Not waited for: a card shows the original until its small copy is
+        // there.
+        let id = pasted.clone();
+        tauri::async_runtime::spawn_blocking(move || thumbs::build_entry(&root, &id));
+        Ok(pasted)
+    })
+    .await?)
+}
+
 fn push_undo(open: &mut OpenProject, record: Undoable) {
     open.undo.push(record);
     if open.undo.len() > MAX_UNDO {
@@ -852,7 +898,7 @@ pub struct UndoOutcome {
     pub more: bool,
 }
 
-/// Take back the most recent deletion, or settling of a conflict.
+/// Take back the most recent deletion, paste, or settling of a conflict.
 #[tauri::command]
 pub fn undo_delete(app: AppHandle, state: State<AppState>) -> CmdResult<Option<UndoOutcome>> {
     Ok(with_project(&app, &state, |open| {
@@ -878,6 +924,23 @@ pub fn undo_delete(app: AppHandle, state: State<AppState>) -> CmdResult<Option<U
                         Err(err) => could_not_undo(&err),
                     },
                 )));
+            }
+            Undoable::Copying(id) => {
+                let copy = store::entry_dir(&root, &id);
+                return Ok(Some(outcome(match trashcan::put(&root, &copy, None) {
+                    Ok(_) => say("Removed the copy", "Copie supprimée").to_owned(),
+                    Err(err) => could_not_undo(&err),
+                })));
+            }
+            Undoable::Moving(moved) => {
+                return Ok(Some(outcome(match transfer::move_back(&root, &moved) {
+                    Ok(()) => say(
+                        "The entry is back in the project it came from",
+                        "L’entrée est revenue dans son projet d’origine",
+                    )
+                    .to_owned(),
+                    Err(err) => could_not_undo(&err),
+                })));
             }
         };
         let message = match trashcan::restore(&root, &record.id) {

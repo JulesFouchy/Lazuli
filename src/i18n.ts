@@ -56,6 +56,9 @@ const FRENCH = {
   "Import project": "Importer un projet",
   "Nothing opened yet.": "Rien d’ouvert pour l’instant.",
   Delete: "Supprimer",
+  Cut: "Couper",
+  Copy: "Copier",
+  Paste: "Coller",
   Rename: "Renommer",
   "Rename project": "Renommer le projet",
   "Change cover": "Changer la couverture",
@@ -74,6 +77,7 @@ const FRENCH = {
   "Could not delete {name}": "Impossible de supprimer {name}",
   "Could not forget {name}": "Impossible d’oublier {name}",
   "Deleted": "Supprimé",
+  "Pasted": "Collé",
   "Forgot {name}": "« {name} » oublié",
 
   // Asking for the phone's storage
@@ -105,6 +109,7 @@ const FRENCH = {
   "{date} — click to switch how dates are displayed":
     "{date} — cliquer pour changer l’affichage des dates",
   "Could not save the date format": "Impossible d’enregistrer le format de date",
+  "Could not paste that entry": "Impossible de coller cette entrée",
   "Could not add an entry": "Impossible d’ajouter une entrée",
 
   // An entry that arrived twice

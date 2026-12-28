@@ -371,6 +371,13 @@ export const trashImage = (entryId: string | null, filename: string) =>
 
 export const trashEntry = (id: string) => invoke<void>("trash_entry", { id });
 
+/**
+ * Paste an entry of the project at `from` into the open one: the entry itself
+ * when it was `cut`, a copy of it otherwise. Answers with its id there.
+ */
+export const pasteEntry = (from: string, id: string, cut: boolean) =>
+  invoke<string>("paste_entry", { from, id, cut });
+
 export const undoDelete = () => invoke<UndoOutcome | null>("undo_delete");
 
 /** Something deleted that can still be restored. */
