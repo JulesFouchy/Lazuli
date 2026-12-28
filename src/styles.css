@@ -799,12 +799,18 @@ body.dragging * {
 /* A ground of their own over a photograph, the same in both themes: thin lines
    would be lost against whatever the picture happens to hold there. */
 .banner--cover .banner__tools .button {
-  background: rgb(0 0 0 / 0.5);
+  background: rgb(0 0 0 / 0.28);
   color: #fff;
 }
 
 .banner--cover .banner__tools .button:hover {
-  background: rgb(0 0 0 / 0.7);
+  background: rgb(0 0 0 / 0.5);
+}
+
+/* What keeps the lines readable over a bright photograph, where a ground this
+   light is not enough. */
+.banner--cover .banner__tools svg {
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7));
 }
 
 .banner__hint {
