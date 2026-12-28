@@ -638,6 +638,7 @@ mod tests {
         let items = list(&dir.0);
         assert_eq!(items.len(), 1, "the record must outlive the payload");
         assert!(items[0].marker.purged);
+        assert!(restorable(&dir.0).is_empty());
         assert!(restore(&dir.0, &id).is_err());
     }
 

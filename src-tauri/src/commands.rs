@@ -231,7 +231,8 @@ fn open_at(app: &AppHandle, path: PathBuf) -> Result<Project> {
     // Also before the watcher: an expired deletion hands its contents on to the
     // system Recycle Bin here, which is a write the watcher would otherwise see
     // and rescan for. Opening the project is the only moment the app reliably
-    // gets, and a sweep costs nothing when there is nothing to sweep.
+    // gets, and a sweep costs nothing when there is nothing to sweep. Deleted
+    // projects are swept by `purge_deleted_projects`.
     trashcan::purge_expired(&path);
 
     // Without this the webview silently refuses to load any image in the
@@ -964,6 +965,13 @@ pub fn startup_project() -> Option<PathBuf> {
 /// the launch screen, and it should never sit behind anything.
 #[tauri::command]
 pub async fn listed_projects(app: AppHandle) -> CmdResult<Vec<ListedProject>> {
+    static SWEEP: std::sync::Once = std::sync::Once::new();
+    // Here rather than at startup: by now a phone has granted the folder. And
+    // behind the list, since moving a whole project to the Recycle Bin is slow.
+    SWEEP.call_once(|| {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || purge_deleted_projects(&app));
+    });
     Ok(off_thread(move || Ok(read_listed(&app))).await?)
 }
 
@@ -1276,25 +1284,38 @@ fn choose_if_none(root: &Path, restored: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Every deleted project that can be restored, latest deletion first.
+/// Every folder whose trash may hold a deleted project.
 ///
 /// They are in the trash of whatever the projects directory was at the time,
 /// and that moves whenever a project is created somewhere else. So the folders
 /// the listed projects are in are looked at too.
+fn project_trash_roots(app: &AppHandle) -> HashSet<PathBuf> {
+    let mut roots = HashSet::from([
+        default_projects_dir(app.clone()),
+        built_in_projects_dir(app),
+    ]);
+    roots.extend(
+        library::read(app)
+            .projects()
+            .iter()
+            .filter_map(|path| path.parent().map(Path::to_path_buf)),
+    );
+    roots
+}
+
+/// Hand on the projects deleted more than thirty days ago, as opening a project
+/// does for what was deleted inside it. On a phone they are gone for good.
+fn purge_deleted_projects(app: &AppHandle) {
+    for root in project_trash_roots(app) {
+        trashcan::purge_expired(&root);
+    }
+}
+
+/// Every deleted project that can be restored, latest deletion first.
 #[tauri::command]
 pub async fn deleted_projects(app: AppHandle) -> CmdResult<Vec<trashcan::Restorable>> {
     Ok(off_thread(move || {
-        let mut roots = HashSet::from([
-            default_projects_dir(app.clone()),
-            built_in_projects_dir(&app),
-        ]);
-        roots.extend(
-            library::read(&app)
-                .projects()
-                .iter()
-                .filter_map(|path| path.parent().map(Path::to_path_buf)),
-        );
-        let mut items: Vec<_> = roots
+        let mut items: Vec<_> = project_trash_roots(&app)
             .iter()
             .flat_map(|root| trashcan::restorable(root))
             .filter(|item| matches!(item.what, trashcan::What::Project { .. }))

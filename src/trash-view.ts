@@ -128,7 +128,7 @@ function nameOf({ what }: TrashedItem): string {
     .join(" — ");
 }
 
-/** "Deleted 3 days ago", and how long is left where something is counting. */
+/** "Deleted 3 days ago", and how long is left. */
 function when(item: TrashedItem): string {
   const elapsed = Date.now() - new Date(item.deleted).getTime();
   const days = Math.max(0, Math.floor(elapsed / 86_400_000));
@@ -138,9 +138,8 @@ function when(item: TrashedItem): string {
       : days === 1
         ? t("Deleted yesterday")
         : t("Deleted {days} days ago", { days });
-  // Opening a project is what empties its trash; nothing empties the one that
-  // deleted projects are in.
+  // Past its time and still here: the next sweep takes it.
   const left = RETENTION_DAYS - days;
-  if (item.what.kind === "project" || left <= 0) return deleted;
+  if (left <= 0) return deleted;
   return `${deleted} · ${left === 1 ? t("1 day left") : t("{days} days left", { days: left })}`;
 }

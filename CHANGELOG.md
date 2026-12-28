@@ -11,7 +11,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - Delete is always red in the menu on a phone, where there is no hover to show it.
 - The Undo message stays on screen for fifteen seconds on a phone, rather than six.
 - **The Trash button is now "Restore deleted items"**, on a project's right-click menu in the projects list and at the bottom of its Settings. It lists the entries, the pictures and the versions of an entry you did not keep that can still be put back.
-- **A deleted project can be restored** long after its Undo message has gone, from the bottom of Settings on the projects list.
+- **A deleted project can be restored** long after its Undo message has gone, from the bottom of Settings on the projects list. After thirty days it goes to the Recycle Bin, or for good on a phone, as was always promised: until now deleted projects were never cleared.
 - **The note's placeholder goes away as soon as you type on a phone.** "What happened today?" could stay on screen behind the first word, until the keyboard had finished with it. It also shows in an empty note from the start now, where it was missing until you had typed something and erased it.
 - **One failure no longer stops every project from opening.** On a phone, an operation cut short while Lazuli was in the background could leave every project answering "Could not open that folder: … opening lock was poisoned" until the app was restarted.
 
