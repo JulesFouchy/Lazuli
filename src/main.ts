@@ -25,6 +25,7 @@ import {
   restoreListing,
   restoreProject,
   setDayOrder,
+  renameProject,
   setProjectName,
   showSmall,
   startupProject,
@@ -74,7 +75,7 @@ import {
   PROJECTS_LIVE_ANYWHERE,
 } from "./platform";
 import { authorChoice, settleWhoYouAre } from "./profile";
-import { openNewProjectDialog } from "./project-setup";
+import { openNewProjectDialog, openRenameDialog } from "./project-setup";
 import { openSettingsDialog } from "./settings";
 import { startTheme } from "./theme";
 import { displayedEntries, renderTimeline } from "./timeline";
@@ -303,6 +304,20 @@ function projectRow(project: ListedProject, list: HTMLElement): HTMLElement {
         }),
       oncontextmenu: (event: Event) =>
         openContextMenu(event as MouseEvent, [
+          {
+            label: t("Rename"),
+            run: () =>
+              openRenameDialog(project.name, (name) =>
+                void renameListed(project, name),
+              ),
+          },
+          {
+            label: t("Change cover"),
+            // The picker works on the open project, so this goes into it;
+            // closing the picker comes back here, see `onModalDismissed`.
+            run: () =>
+              void goTo({ project: project.path, modal: { kind: "cover" } }),
+          },
           ...(PROJECTS_LIVE_ANYWHERE
             ? [
                 {
@@ -564,7 +579,7 @@ const editorContext: EditorContext = {
   refresh: () => render(),
   noteDeletion: (deleted) => {
     const offer: UndoOffer = { dismiss: () => {} };
-    offer.dismiss = announceDeletion(deleted, () => void runUndo(), () => {
+    offer.dismiss = announceDeletion(deleted, () => void undoInProject(), () => {
       const at = liveOffers.indexOf(offer);
       if (at >= 0) liveOffers.splice(at, 1);
     });
@@ -645,6 +660,8 @@ async function loadProject(path: string, quiet = false): Promise<boolean> {
     const project = await whileBusy(openProject(path));
     settled(about);
     if (asked !== opensAsked) return false;
+    // Opening starts a new undo stack in Rust, so what these offer is gone.
+    for (const offer of [...liveOffers]) offer.dismiss();
     adopt(project);
     render();
     void askWhoYouAre(project);
@@ -817,6 +834,21 @@ async function askWhoYouAre(project: Project): Promise<void> {
       }),
     ),
   });
+}
+
+/** Rename a project from its row, the folder following as it does in the banner. */
+async function renameListed(project: ListedProject, name: string): Promise<void> {
+  const about = `rename:${project.path}`;
+  try {
+    const path = await whileBusy(renameProject(project.path, name, project.name));
+    settled(about);
+    followRename(project.path, path);
+  } catch (err) {
+    toastError(t("Could not rename the project"), err, about);
+  }
+  // Even after a failure: the name can have been saved and the folder refused.
+  await readProjects().catch(() => {});
+  render();
 }
 
 /** Drop a project from the list, leaving the folder where it is. */
@@ -1247,8 +1279,10 @@ onModalDismissed(() => {
   const underneath = history[cursor - 1];
   if (
     underneath &&
-    underneath.project === here().project &&
-    underneath.modal === null
+    underneath.modal === null &&
+    (underneath.project === here().project ||
+      // The cover picker opened from a row of the launch screen.
+      (here().modal?.kind === "cover" && underneath.project === null))
   ) {
     stepTo(cursor - 1);
   } else {
@@ -1297,7 +1331,16 @@ async function runUndo(): Promise<void> {
     else toast(t("Nothing to undo."));
     return;
   }
+  await undoInProject();
+}
 
+/**
+ * Take back the last deletion made inside a project.
+ *
+ * A deletion's own Undo button comes straight here: its toast can outlive the
+ * project's page, and Rust keeps the project open behind the launch screen.
+ */
+async function undoInProject(): Promise<void> {
   try {
     const outcome = await undoDelete();
     if (!outcome) {
@@ -1307,6 +1350,9 @@ async function runUndo(): Promise<void> {
     // The offer this just took up goes, so it cannot be taken twice.
     liveOffers.pop()?.dismiss();
     toast(outcome.message);
+    // What came back may be the cover of a row on the launch screen, which no
+    // rescan redraws.
+    if (!state.project) render();
   } catch (err) {
     toastError(t("Could not undo"), err);
   }

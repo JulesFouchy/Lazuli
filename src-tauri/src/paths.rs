@@ -4,6 +4,7 @@
 //! incoming file gets a ` (2)`, ` (3)`, ... suffix and both files survive. Every
 //! write that puts a file into a project folder goes through [`unique_path`].
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Highest suffix tried before giving up, so a pathological directory cannot
@@ -119,6 +120,41 @@ pub fn is_named_after(folder: &str, name: &str) -> bool {
     }
 }
 
+/// Where a project folder goes when its project is renamed, or `None` when it
+/// stays where it is.
+///
+/// Only a folder that was named after the project follows it. A project
+/// kept at the root of its own repository, or in a folder the user named
+/// themselves, stays where it is: this is a rename of the journal, and it
+/// should not silently rename someone's source tree.
+///
+/// Both names are folder names — the project's name with its Markdown
+/// stripped — and not the names in `lazuli.yaml`.
+pub fn folder_after_rename(root: &Path, was_called: &str, name: &str) -> Option<PathBuf> {
+    let parent = root.parent()?;
+    let current = root.file_name()?.to_str()?;
+    if !is_named_after(current, was_called) {
+        return None;
+    }
+    let desired = folder_name_for(name);
+    if desired == current {
+        return None;
+    }
+
+    let direct = parent.join(&desired);
+    // A change of case only: Windows says the destination already exists,
+    // because it *is* this folder, and `unique_path` would answer with a
+    // ` (2)`. Compare the real paths rather than the spellings.
+    let same = fs::canonicalize(root)
+        .is_ok_and(|root| fs::canonicalize(&direct).is_ok_and(|direct| direct == root));
+    Some(if same {
+        direct
+    } else {
+        // Nothing is ever overwritten, here as everywhere else.
+        unique_path(parent, &desired)
+    })
+}
+
 /// Split a filename into its stem and its extension *including* the dot.
 ///
 /// Hand-rolled rather than using `Path::extension` so that dotfiles and
@@ -135,7 +171,6 @@ fn split_extension(filename: &str) -> (&str, &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
 
     /// A scratch directory that removes itself when the test ends.
     struct TempDir(PathBuf);
@@ -156,6 +191,32 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn a_folder_follows_its_project_only_when_it_was_named_after_it() {
+        let dir = TempDir::new("rename");
+        for name in ["Trip", "Taken", "my-repo"] {
+            fs::create_dir(dir.0.join(name)).expect("should create");
+        }
+        let trip = dir.0.join("Trip");
+        let after = |root: &Path, name| folder_after_rename(root, "Trip", name);
+
+        assert_eq!(after(&trip, "Journey"), Some(dir.0.join("Journey")));
+        assert_eq!(after(&trip, "Taken"), Some(dir.0.join("Taken (2)")));
+        assert_eq!(after(&trip, "Trip"), None);
+        assert_eq!(after(&dir.0.join("my-repo"), "Journey"), None);
+    }
+
+    #[test]
+    fn a_change_of_case_keeps_the_name_asked_for() {
+        let dir = TempDir::new("rename-case");
+        let trip = dir.0.join("trip");
+        fs::create_dir(&trip).expect("should create");
+        assert_eq!(
+            folder_after_rename(&trip, "trip", "Trip"),
+            Some(dir.0.join("Trip"))
+        );
     }
 
     #[test]

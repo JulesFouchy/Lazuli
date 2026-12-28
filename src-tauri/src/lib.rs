@@ -85,6 +85,7 @@ pub fn run() {
             commands::move_project,
             commands::forget_project,
             commands::restore_listing,
+            commands::rename_project,
             commands::trash_project,
             commands::restore_project,
             commands::resolve_conflict,

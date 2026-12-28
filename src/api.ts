@@ -260,6 +260,15 @@ export const setProjectName = (name: string, wasCalled: string) =>
     wasFolder: folderName(wasCalled),
   });
 
+/** Rename a project without opening it, returning the path of its folder now. */
+export const renameProject = (path: string, name: string, wasCalled: string) =>
+  invoke<string>("rename_project", {
+    path,
+    name,
+    folder: folderName(name),
+    wasFolder: folderName(wasCalled),
+  });
+
 export const setCover = (filename: string | null) =>
   invoke<void>("set_cover", { filename });
 

@@ -1,4 +1,4 @@
-// Creating a project.
+// Creating a project, and renaming one.
 
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
@@ -6,10 +6,64 @@ import type { Project } from "./api";
 import { createProject, defaultProjectsDir, newProjectTarget } from "./api";
 import { whileBusy } from "./busy";
 import { t } from "./i18n";
-import { openModal } from "./modal";
+import { closeModal, openModal } from "./modal";
 import { markdownInput, MARKDOWN_HINT_INLINE } from "./md-input";
 import { PROJECTS_LIVE_ANYWHERE } from "./platform";
 import { el, focusWhenActive, toastError } from "./ui";
+
+/** Ask for a project's new name. An empty or unchanged one renames nothing. */
+export function openRenameDialog(
+  current: string,
+  onRename: (name: string) => void,
+): void {
+  const rename = () => {
+    const name = nameInput.value().trim();
+    if (!name) return;
+    closeModal();
+    if (name !== current) onRename(name);
+  };
+  const nameInput = markdownInput({
+    class: "input",
+    singleLine: true,
+    placeholder: t("Project name"),
+    onInput: (value) => {
+      renameButton.disabled = !value.trim();
+    },
+    onKeydown: (event) => {
+      if (event.key === "Enter") rename();
+    },
+  });
+  const renameButton = el("button", {
+    class: "button button--primary",
+    text: t("Rename"),
+    onclick: rename,
+  }) as HTMLButtonElement;
+
+  openModal({
+    title: t("Rename project"),
+    body: el(
+      "div",
+      { class: "modal__body-inner" },
+      el(
+        "div",
+        { class: "field" },
+        nameInput.node,
+        el("p", { class: "hint", text: MARKDOWN_HINT_INLINE }),
+      ),
+    ),
+    foot: el(
+      "div",
+      { class: "modal__foot" },
+      el("span", { class: "card__grow" }),
+      renameButton,
+    ),
+  });
+
+  nameInput.setValue(current);
+  focusWhenActive(nameInput.node);
+  // Selected whole, so typing replaces the name and an arrow key edits it.
+  window.getSelection()?.selectAllChildren(nameInput.node);
+}
 
 /**
  * Ask for a name and a place to put it, then create the folder.

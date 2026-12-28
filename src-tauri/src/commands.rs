@@ -22,7 +22,7 @@ use crate::lang::say;
 use crate::library;
 use crate::locks::lock;
 use crate::model::{is_image, DateFormat, Project, ProjectMeta};
-use crate::paths::{folder_name_for, is_named_after, unique_path};
+use crate::paths::{folder_after_rename, folder_name_for, unique_path};
 use crate::store::{self, ProjectStore};
 use crate::theme;
 use crate::thumbs;
@@ -354,7 +354,7 @@ fn root_of(open: &OpenProject) -> PathBuf {
 /// what that name reads as with its Markdown markers stripped, and is what the
 /// folder is called. `was_folder` is the same for the name being replaced,
 /// which is what says whether the folder on disk was named after the project at
-/// all — see [`follow_with_folder`]. Both come from the frontend because
+/// all — see [`folder_after_rename`]. Both come from the frontend because
 /// stripping Markdown is the frontend's to do.
 ///
 /// Async because the rename closes and reopens the project, which waits for the
@@ -380,37 +380,50 @@ pub async fn set_project_name(
     .await?)
 }
 
-/// Move the project folder so it still matches the project's name.
+/// Rename a project from the launch screen, returning where its folder is now.
 ///
-/// Only when the folder was named after the project to begin with. A project
-/// kept at the root of its own repository, or in a folder the user named
-/// themselves, stays where it is: typing in the title is a rename of the
-/// journal, and it should not silently rename someone's source tree.
-///
-/// Both names here are folder names — the project's name with its Markdown
-/// stripped — and not the names in `lazuli.yaml`.
-fn follow_with_folder(app: &AppHandle, root: &Path, was_called: &str, name: &str) -> Result<()> {
-    let Some(parent) = root.parent() else {
-        return Ok(());
-    };
-    let current = file_name_of(root);
-    if !is_named_after(&current, was_called) {
-        return Ok(());
-    }
-    let desired = folder_name_for(name);
-    if desired == current {
-        return Ok(());
-    }
+/// The names are those of [`set_project_name`]. The project is not opened for
+/// it, and is closed if it was still open from an earlier visit, so that no
+/// rescan runs against a folder that is moving.
+#[tauri::command]
+pub async fn rename_project(
+    app: AppHandle,
+    path: PathBuf,
+    name: String,
+    folder: String,
+    was_folder: String,
+) -> CmdResult<PathBuf> {
+    Ok(off_thread(move || {
+        let state = app.state::<AppState>();
+        let _no_open_meanwhile = lock(&state.opening);
+        let is_open = lock(&state.open)
+            .as_ref()
+            .is_some_and(|open| open.store.root() == path);
+        if is_open {
+            close_open(&app);
+        }
 
-    let direct = parent.join(&desired);
-    // A change of case only: Windows says the destination already exists,
-    // because it *is* this folder, and `unique_path` would answer with a
-    // ` (2)`. Compare the real paths rather than the spellings.
-    let target = if fs::canonicalize(&direct).ok() == fs::canonicalize(root).ok() {
-        direct
-    } else {
-        // Nothing is ever overwritten, here as everywhere else.
-        unique_path(parent, &desired)
+        store::migrate_meta(&path)?;
+        let mut meta = store::read_meta(&path)?;
+        meta.name = name;
+        store::write_meta(&path, &meta)?;
+
+        let Some(target) = folder_after_rename(&path, &was_folder, &folder) else {
+            return Ok(path);
+        };
+        fs::rename(&path, &target)
+            .with_context(|| format!("renaming {} to {}", path.display(), target.display()))?;
+        library::update(&app, |library| library.replace_path(&path, target.clone()));
+        Ok(target)
+    })
+    .await?)
+}
+
+/// Move the open project's folder so it still matches the project's name, when
+/// [`folder_after_rename`] says it should.
+fn follow_with_folder(app: &AppHandle, root: &Path, was_called: &str, name: &str) -> Result<()> {
+    let Some(target) = folder_after_rename(root, was_called, name) else {
+        return Ok(());
     };
 
     // Closed first, so no rescan runs against a folder that is moving. The

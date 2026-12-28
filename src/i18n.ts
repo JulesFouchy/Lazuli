@@ -56,6 +56,9 @@ const FRENCH = {
   "Import project": "Importer un projet",
   "Nothing opened yet.": "Rien d’ouvert pour l’instant.",
   Delete: "Supprimer",
+  Rename: "Renommer",
+  "Rename project": "Renommer le projet",
+  "Change cover": "Changer la couverture",
   Forget: "Oublier",
   "Open in Explorer": "Ouvrir dans l’Explorateur",
   "Removes it from this list. The folder stays where it is.":
