@@ -1,9 +1,11 @@
-# Builds a signed release APK and hands it back as a workflow artifact.
+# Builds a signed release APK and hands it back as a workflow artifact. A release
+# calls it for its tag; run by hand, it builds whatever is on the branch, to try
+# on a phone.
 #
 # Built here rather than locally because the Android SDK and NDK are several
 # gigabytes, and the runner image already carries both.
 #
-# Dispatched by hand, never on a push, like everything else in this repository:
+# Never on a push, like everything else in this repository:
 # it is private, so its Actions minutes are not free.
 
 name: Android
@@ -19,6 +21,15 @@ on:
         options:
           - aarch64
           - x86_64
+  workflow_call:
+    inputs:
+      abi:
+        type: string
+        default: "aarch64"
+      ref:
+        description: "What to build: the tag of the release"
+        required: true
+        type: string
 
 jobs:
   apk:
@@ -28,7 +39,10 @@ jobs:
     # finding out by way of a failed build is the wrong time.
     runs-on: ubuntu-24.04
     steps:
+      # Empty when run by hand, which checks out the branch it was run on.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       # 17 is what the Gradle plugin Tauri generates expects; the image has
       # several and the default is not always this one.

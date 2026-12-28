@@ -27,4 +27,4 @@ An app can ask for a *folder* through the document picker and keep a security-sc
 - iCloud Drive is the reliable one. Third-party providers can hand over placeholders for files not yet downloaded, which read as an empty or missing picture until something asks for the contents; coordinated reads (`NSFileCoordinator`) are how a file is made to arrive.
 - Whether `notify` sees changes a provider writes is unknown. Coming back to the app rescans either way.
 
-Not built because the testers are on Android, and it needs a Mac.
+Not built because the testers are on Android. A build does not need a Mac of our own, GitHub's macOS runners do it, but putting it on anybody's iPhone needs the paid Apple Developer Program (TestFlight, then the App Store), and finding out why something fails on an iPhone is slow without a Mac.

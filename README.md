@@ -41,7 +41,7 @@ Lazuli does not sync anything itself. A project is a folder, so it goes wherever
 
 - **Your own computers:** Dropbox, OneDrive, iCloud Drive, Google Drive for Desktop or Syncthing. Put the project folder inside the synced folder and open it from there with **Import project**.
 - **Other people:** a shared folder in any of those, or a git repository. A journal kept in the repository of the project it is about is the natural case — commit and pull it like any other file. Commit `.lazuli-thumbs/` and `.lazuli-trash/` too: the trash is how another checkout learns that an entry was deleted.
-- **An Android phone:** projects are in `Documents/Lazuli`, which any syncer that writes to a folder can keep in step — Syncthing or FolderSync, say. It is not released yet.
+- **An Android phone:** projects are in `Documents/Lazuli`, which any syncer that writes to a folder can keep in step — Syncthing or FolderSync, say. The APK is on the [releases page](https://github.com/JulesFouchy/lazuli-releases/releases/latest); a phone is updated by installing the next one over it.
 
 What Lazuli does is stay correct while something else moves the files:
 
@@ -85,13 +85,11 @@ node scripts/make-banner.mjs assets/banner.png 1280 640
 
 Always single-job: parallel builds exhaust the Windows page file. See [CLAUDE.md](CLAUDE.md) for the invariants worth knowing before changing anything.
 
-**Nothing runs in CI on a push.** Those three commands are the whole check, and running them here costs nothing where a private repository's Actions minutes do not. A release runs them once on Linux before it fans out to four runners.
+**Nothing runs in CI on a push.** Those three commands are the whole check, and running them here costs nothing where a private repository's Actions minutes do not. `scripts/release.mjs` runs them once more before it tags.
 
 ### Keeping releases from starting cold
 
-Actions caches are readable only from the ref that wrote them and from the default branch. The release workflow runs on tags, so each release writes its caches onto its own tag where the next release cannot reach them. [`warm-cache.yml`](.github/workflows/warm-cache.yml) puts the same caches on `main`, where every tag run can read them — run it by hand from the Actions tab, **with `main` selected**.
-
-Worth running after anything that changes `Cargo.lock`, when `rustc` goes up a stable release, and if more than a week has passed since the last release — GitHub deletes a cache that has not been read for seven days, and each release that restores one resets that clock.
+Actions caches are readable only from the ref that wrote them and from the default branch. So a release is dispatched on `main`, though it builds the tag, and each one warms the next. GitHub deletes a cache that has not been read for seven days: a release after a longer gap starts cold.
 
 ## Releasing
 
@@ -103,11 +101,11 @@ node scripts/release.mjs 0.2.0
 
 That is the whole thing. It refuses to start if you are not on `main`, if any of the files that hold the version has uncommitted changes, if the tag exists, or if the CHANGELOG has nothing to say; otherwise it sets the version in all three manifests, commits exactly those files, tags and pushes. Everything else uncommitted in the tree is left alone and stays out of the release. `--dry-run` prints what it would do.
 
-Everything after that is unattended. [`.github/workflows/release.yml`](.github/workflows/release.yml) builds for Windows, macOS (Apple Silicon and Intel) and Linux, signs each installer with the updater key, uploads them to the public [`lazuli-releases`](https://github.com/JulesFouchy/lazuli-releases) repo as a draft, and publishes that draft once all four have landed. About fifteen minutes.
+Everything after that is unattended. [`.github/workflows/release.yml`](.github/workflows/release.yml) builds for Windows, macOS (Apple Silicon and Intel), Linux and Android, signs each desktop installer with the updater key, uploads everything to the public [`lazuli-releases`](https://github.com/JulesFouchy/lazuli-releases) repo as a draft, and publishes that draft once they have all landed. About fifteen minutes.
 
-The draft matters: the updater reads `latest.json` from the *latest published* release, so publishing early would offer everyone an update while three of the four installers were still building.
+The draft matters: the updater reads `latest.json` from the *latest published* release, so publishing early would offer everyone an update while some of the installers were still building.
 
-Once it publishes, every install picks the new version up on its own: downloaded quietly in the background during a session, applied between sessions, never with a prompt. On Windows it is applied at the start of the next launch, before the window appears, because a running executable cannot be replaced and doing it at close raced with the user reopening the app; on macOS and Linux the files are swapped in place as the window closes. Either way the version changes only between sessions.
+Once it publishes, every desktop install picks the new version up on its own: downloaded quietly in the background during a session, applied between sessions, never with a prompt. On Windows it is applied at the start of the next launch, before the window appears, because a running executable cannot be replaced and doing it at close raced with the user reopening the app; on macOS and Linux the files are swapped in place as the window closes. Either way the version changes only between sessions.
 
 ### What the repository needs, once
 
@@ -127,7 +125,7 @@ Five secrets on this repo, under Settings → Secrets and variables → Actions:
 
 ### An APK for Android
 
-`gh workflow run Android`, then download the artifact: a signed release APK. It is not part of a release yet.
+A release builds one and publishes it with the installers. To try something on a phone between releases: `gh workflow run Android`, then download the artifact, signed with the same key.
 
 ## Why "Lazuli"
 

@@ -1,4 +1,4 @@
-# Builds Lazuli for Windows, macOS and Linux and publishes the installers to the
+# Builds Lazuli for Windows, macOS, Linux and Android and publishes the installers to the
 # public JulesFouchy/lazuli-releases repository, which is where the in-app
 # updater looks.
 #
@@ -39,8 +39,8 @@
 # on one machine, and a private repo's Actions minutes are better spent on
 # releases.
 #
-# The release is built as a draft and published by the last job, once all four
-# platforms have uploaded. Publishing is the moment existing installs begin
+# The release is built as a draft and published by the last job, once all
+# the builds are in. Publishing is the moment existing installs begin
 # seeing the new version, so it must not happen while assets are still missing.
 
 name: Release
@@ -224,13 +224,33 @@ jobs:
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
 
-  # Flips the draft to published, which is the moment every existing install
-  # starts being offered the new version. Only once all four builds have
-  # uploaded, so `latest.json` never advertises an installer that is missing.
+  # Android has no updater, so its APK is only a file to download: it is in no
+  # `latest.json`, and a phone is updated by installing the next one over it.
+  android:
+    needs: check-version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/android.yml
+    with:
+      ref: refs/tags/v${{ inputs.version }}
+    secrets: inherit
+
+  # Adds the APK and flips the draft to published, which is the moment every
+  # existing install starts being offered the new version. Only once every build
+  # is in, so `latest.json` never advertises an installer that is missing.
   publish:
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-22.04
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lazuli-android-aarch64
+
+      - name: Add the APK
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: gh release upload v${{ inputs.version }} lazuli-${{ inputs.version }}.apk --repo JulesFouchy/lazuli-releases --clobber
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}

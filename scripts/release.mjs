@@ -12,9 +12,9 @@
 // Nothing after the tag re-checks them, so this is the only chance to fail
 // without having to delete a tag.
 //
-// Everything after the last step is unattended: four platforms build, the
+// Everything after the last step is unattended: every platform builds, the
 // installers are signed and uploaded to the public lazuli-releases repo, and the
-// release publishes itself once all four have landed. Publishing is the moment
+// release publishes itself once they have all landed. Publishing is the moment
 // existing installs start picking the new version up, silently, on next close.
 //
 // That last step is a `gh workflow run` on `main`, not the tag push — the tag
@@ -171,9 +171,9 @@ Start it with:
 if (dryRun) process.exit(0);
 
 console.log(`
-Pushed and building. The rest happens on its own — four platforms build, the
-installers are signed and uploaded, and the release publishes itself when all
-four have landed. Roughly fifteen minutes, less if the caches are still warm
+Pushed and building. The rest happens on its own — every platform builds, the
+installers are signed and uploaded, and the release publishes itself when they
+have all landed. Roughly fifteen minutes, less if the caches are still warm
 from the last release.
 
   watch it:   gh run watch --repo JulesFouchy/Lazuli
