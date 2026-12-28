@@ -65,6 +65,7 @@ const FRENCH = {
   "Import a Lazuli project": "Importer un projet Lazuli",
   "Could not read the project list": "Impossible de lire la liste des projets",
   "Could not move that project": "Impossible de déplacer ce projet",
+  "Could not move that entry": "Impossible de déplacer cette entrée",
   "Could not open that folder": "Impossible d’ouvrir ce dossier",
   "Could not import that folder": "Impossible d’importer ce dossier",
   "Could not delete {name}": "Impossible de supprimer {name}",

@@ -256,9 +256,9 @@ pub fn resolve(
 
     let entry_file = dir.join(ENTRY_FILE);
 
-    // Read before anything moves it. `created` says when the entry was made,
-    // which choosing between two sentences does not change, and it is what
-    // orders two entries sharing a day.
+    // Read before anything moves it. `created` says when the entry was made and
+    // `order` where it sits in its day, and choosing between two sentences
+    // changes neither.
     let existing = crate::store::read_entry_file(&entry_file).ok();
 
     // Then the file the user has been looking at goes to the trash, so it is
@@ -273,6 +273,7 @@ pub fn resolve(
             .as_ref()
             .map(|(frontmatter, _)| frontmatter.created)
             .unwrap_or_else(|| chrono::Local::now().fixed_offset()),
+        order: existing.as_ref().and_then(|(frontmatter, _)| frontmatter.order),
         image: version.image.clone(),
         author: existing.as_ref().and_then(|(frontmatter, _)| frontmatter.author.clone()),
         // What a newer build wrote into the entry is not the conflict's to lose.

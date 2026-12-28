@@ -565,6 +565,13 @@ pub fn update_entry(
     Ok(())
 }
 
+/// Keep the order one day's entries were dragged into, first to last.
+#[tauri::command]
+pub fn set_day_order(app: AppHandle, state: State<AppState>, ids: Vec<String>) -> CmdResult<()> {
+    with_project(&app, &state, |open| store::reorder_day(&root_of(open), &ids))?;
+    Ok(())
+}
+
 // --- importing images ----------------------------------------------------
 
 /// Copy files into an entry folder, or into `cover/` when `entry_id` is absent.

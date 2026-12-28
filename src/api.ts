@@ -295,6 +295,10 @@ export const updateEntry = (
     image: "image" in patch ? patch.image : undefined,
   });
 
+/** Put one day's entries in this order, first to last. */
+export const setDayOrder = (ids: string[]) =>
+  invoke<void>("set_day_order", { ids });
+
 export const importImages = (entryId: string | null, sources: string[]) =>
   invoke<string[]>("import_images", { entryId, sources });
 
@@ -377,6 +381,8 @@ export type TrashedItem = {
   };
   /** False once only the record is left and there is nothing to put back. */
   restorable: boolean;
+  /** The picture to show it by, relative to the project folder, if it has one. */
+  picture: string | null;
 };
 
 /** Everything in the open project's trash, most recently deleted first. */

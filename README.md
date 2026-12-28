@@ -58,7 +58,7 @@ Lazuli once synced through Google Drive itself; it was taken out because receivi
 
 A journal day runs from **05:00 to 04:59 the next morning**. Add an entry on July 11 at 01:00 and it is dated July 10 — you were still up working on the 10th. Sleep, wake, add another, and that one is July 11.
 
-The rule decides what a new entry is dated. After that the date is the entry's own: it sits in `entry.md` as a plain day, and you can change it to any other day. An entry has no time — `created:` records when you wrote it, only so that two entries on the same day keep the order you wrote them in.
+The rule decides what a new entry is dated. After that the date is the entry's own: it sits in `entry.md` as a plain day, and you can change it to any other day. An entry has no time — `created:` records when you wrote it, only so that two entries on the same day keep the order you wrote them in. Drag one of them up or down to change that order, which is then kept as an `order:` in each entry of that day.
 
 Clicking any date flips every date on the page between `Sep 15, 2026` and `Day 39`. Day 1 is the day of the project's first entry: a project has no start date of its own, so writing an earlier entry is what moves it back.
 

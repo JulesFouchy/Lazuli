@@ -25,6 +25,7 @@ import {
   resolveConflict,
   restoreListing,
   restoreProject,
+  setDayOrder,
   setProjectName,
   setSortOrder,
   showSmall,
@@ -510,12 +511,60 @@ function timelineSection(project: Project): HTMLElement {
         editEntry: (entry: Entry) => openHere({ kind: "entry", id: entry.id }),
         deleteEntry: (entry: Entry) =>
           deleteEntry(entry.id, editorContext),
+        dragEntry: (event, card) => dragEntry(project, event, card),
         resolveConflict: (entry: Entry, version: number) =>
           settleConflict(entry, version),
       },
       state.newestFirst,
     ),
   );
+}
+
+/** Drag an entry among the others of its day. */
+function dragEntry(
+  project: Project,
+  event: PointerEvent,
+  card: HTMLElement,
+): void {
+  const day = card.parentElement;
+  if (!day) return;
+  const cards = () => [...day.querySelectorAll<HTMLElement>("[data-entry]")];
+  const before = cards().indexOf(card);
+  beginDrag(event, {
+    node: card,
+    items: cards,
+    onDrop: (index) => {
+      if (index === before) return;
+      const ids = cards().map((item) => item.dataset.entry ?? "");
+      arrangeDay(project, state.newestFirst ? ids.reverse() : ids);
+    },
+    onStart: () => {
+      dragging = true;
+    },
+    onEnd: () => {
+      dragging = false;
+      render();
+    },
+  });
+}
+
+/**
+ * Put a day's entries in this order, first to last.
+ *
+ * Shown first and written afterwards, like the sort order. A write that failed
+ * puts the page back.
+ */
+function arrangeDay(project: Project, ids: string[]): void {
+  const before = project.entries;
+  const arranged = ids.flatMap((id) => before.filter((entry) => entry.id === id));
+  project.entries = before.map((entry) =>
+    ids.includes(entry.id) ? (arranged.shift() ?? entry) : entry,
+  );
+  void setDayOrder(ids).catch((err) => {
+    project.entries = before;
+    render();
+    toastError(t("Could not move that entry"), err);
+  });
 }
 
 // --- the context the editors close over -----------------------------------
@@ -1221,7 +1270,7 @@ function showModal(modal: Modal): void {
       openSettingsDialog(project ? plainText(project.meta.name) : null);
       break;
     case "trash":
-      if (project) openTrashDialog();
+      if (project) openTrashDialog(project.root);
       break;
   }
 }

@@ -177,24 +177,28 @@ impl ProjectStore {
         let mut entries: Vec<_> = reads
             .into_iter()
             .map(|(id, read)| {
-                // `created` is paired with the entry only for the sort below; it
-                // is dropped before the project leaves this function, because an
-                // entry has a day and no time as far as the rest of the app is
-                // concerned.
-                let created = read.frontmatter.created;
+                // Paired with the entry only for the sort below, and dropped
+                // before the project leaves this function: an entry has a day
+                // and no time as far as the rest of the app is concerned, and
+                // its place in the day is its place in the list.
+                let within_day = (
+                    read.frontmatter.order.unwrap_or(u32::MAX),
+                    read.frontmatter.created,
+                );
                 let mut entry =
                     Project::make_entry(day_one, id, read.frontmatter, read.text, read.images);
                 entry.conflict = read.conflict;
-                (created, entry)
+                (within_day, entry)
             })
             .collect();
 
-        // Day first, then the order the entries were written in, so two entries
-        // on the same day read in the order they happened.
-        entries.sort_by(|(a_created, a), (b_created, b)| {
+        // Day first, then the order the user dragged the day into, then the
+        // order the entries were written in — which is all there is until
+        // somebody drags one.
+        entries.sort_by(|(a_within_day, a), (b_within_day, b)| {
             a.journal_date
                 .cmp(&b.journal_date)
-                .then_with(|| a_created.cmp(b_created))
+                .then_with(|| a_within_day.cmp(b_within_day))
                 .then_with(|| a.id.cmp(&b.id))
         });
         // An entry written under an id its author has since said is someone
@@ -345,6 +349,7 @@ fn stand_in(
         EntryFrontmatter {
             date: first.and_then(|version| version.date),
             created,
+            order: None,
             image: first.and_then(|version| version.image.clone()),
             author: None,
             rest: Default::default(),
@@ -538,6 +543,7 @@ pub fn create_entry(
         &EntryFrontmatter {
             date: Some(date),
             created,
+            order: None,
             image: None,
             author: author.map(str::to_owned),
             rest: Default::default(),
@@ -673,6 +679,10 @@ pub fn update_entry(
     // `created` is never touched: it says when the entry was made, which moving
     // the entry to another day does not change.
     if let Some(date) = date {
+        // Its place was among the entries of the day it is leaving.
+        if date != frontmatter.journal_date() {
+            frontmatter.order = None;
+        }
         frontmatter.date = Some(date);
     }
     if let Some(text) = text {
@@ -682,6 +692,26 @@ pub fn update_entry(
         frontmatter.image = image.map(str::to_owned);
     }
     write_entry_file(&dir, &frontmatter, &body)
+}
+
+/// Put one day's entries in the order given, first to last.
+///
+/// Every file is read before any is written, so one that cannot be read leaves
+/// the day as it was. Only the entries whose place changes are rewritten.
+pub fn reorder_day(root: &Path, ids: &[String]) -> Result<()> {
+    let mut entries = Vec::new();
+    for id in ids {
+        let dir = entry_dir(root, id);
+        let (frontmatter, text) = read_entry_file(&dir.join(ENTRY_FILE))?;
+        entries.push((dir, frontmatter, text));
+    }
+    for (place, (dir, mut frontmatter, text)) in (1..).zip(entries) {
+        if frontmatter.order != Some(place) {
+            frontmatter.order = Some(place);
+            write_entry_file(&dir, &frontmatter, &text)?;
+        }
+    }
+    Ok(())
 }
 
 /// The entries a project would show, without needing a live [`ProjectStore`].
@@ -831,6 +861,80 @@ mod tests {
         // Within Day 1, the one written first comes first.
         let ids: Vec<&str> = project.entries.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, vec![first, second, later]);
+    }
+
+    /// Three entries on one day, in the order they were written.
+    fn a_day_of_three(root: &Path) -> Vec<String> {
+        create_project(root, "P").expect("should create the project");
+        ["09", "10", "11"]
+            .map(|hour| {
+                let created = ts(&format!("2026-06-10T{hour}:00:00+02:00"));
+                create_entry(root, date(2026, 6, 10), created, None).expect("should create")
+            })
+            .to_vec()
+    }
+
+    fn ids(root: &Path) -> Vec<String> {
+        let project = read_project(root).expect("should read");
+        project.entries.into_iter().map(|entry| entry.id).collect()
+    }
+
+    #[test]
+    fn a_day_reads_in_the_order_it_was_dragged_into() {
+        let dir = TempDir::new("reorder");
+        let written = a_day_of_three(&dir.0);
+        assert_eq!(ids(&dir.0), written);
+
+        let dragged = vec![written[2].clone(), written[0].clone(), written[1].clone()];
+        reorder_day(&dir.0, &dragged).expect("should reorder");
+        assert_eq!(ids(&dir.0), dragged);
+
+        // One added to the day afterwards goes after the arranged ones.
+        let created = ts("2026-06-10T08:00:00+02:00");
+        let added =
+            create_entry(&dir.0, date(2026, 6, 10), created, None).expect("should create");
+        assert_eq!(ids(&dir.0).last(), Some(&added));
+    }
+
+    #[test]
+    fn an_entry_moved_to_another_day_leaves_its_place_behind() {
+        let dir = TempDir::new("reorder-date");
+        let written = a_day_of_three(&dir.0);
+        reorder_day(&dir.0, &written).expect("should reorder");
+        let file = |id: &str| entry_dir(&dir.0, id).join(ENTRY_FILE);
+
+        // Saved with the day it already has, it stays where it is.
+        update_entry(&dir.0, &written[0], Some(date(2026, 6, 10)), Some("Hi"), None)
+            .expect("should update");
+        let (kept, _) = read_entry_file(&file(&written[0])).expect("should read");
+        assert_eq!(kept.order, Some(1));
+
+        update_entry(&dir.0, &written[0], Some(date(2026, 6, 12)), None, None)
+            .expect("should update");
+        let (moved, _) = read_entry_file(&file(&written[0])).expect("should read");
+        assert_eq!(moved.order, None);
+    }
+
+    #[test]
+    fn an_entry_nobody_dragged_does_not_gain_an_order() {
+        let dir = TempDir::new("reorder-none");
+        let written = a_day_of_three(&dir.0);
+        update_entry(&dir.0, &written[0], None, Some("Hi"), None).expect("should update");
+        let text = fs::read_to_string(entry_dir(&dir.0, &written[0]).join(ENTRY_FILE))
+            .expect("should read");
+        assert!(!text.contains("order"), "{text}");
+    }
+
+    #[test]
+    fn a_day_with_an_unreadable_entry_is_left_as_it_was() {
+        let dir = TempDir::new("reorder-broken");
+        let written = a_day_of_three(&dir.0);
+        fs::write(entry_dir(&dir.0, &written[2]).join(ENTRY_FILE), "nonsense")
+            .expect("should write");
+        assert!(reorder_day(&dir.0, &written).is_err());
+        let (first, _) = read_entry_file(&entry_dir(&dir.0, &written[0]).join(ENTRY_FILE))
+            .expect("should read");
+        assert_eq!(first.order, None);
     }
 
     #[test]

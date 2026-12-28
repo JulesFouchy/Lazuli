@@ -84,9 +84,15 @@ pub struct EntryFrontmatter {
     /// [`crate::dates`].
     ///
     /// Not a time the entry claims to be *about* — it orders entries that share
-    /// a day, and dates the ones written before `date` existed. Never edited,
-    /// and deliberately never sent to the frontend.
+    /// a day until the user arranges them, and dates the ones written before
+    /// `date` existed. Never edited, and deliberately never sent to the
+    /// frontend.
     pub created: DateTime<FixedOffset>,
+    /// Where the entry sits within its day, once the user has dragged that
+    /// day's entries into an order of their own. `None` until then, and for an
+    /// entry added to the day since, which goes after the arranged ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<u32>,
     /// Filename within the entry folder, or `None` for an entry with no chosen
     /// illustration.
     #[serde(default)]
@@ -155,7 +161,7 @@ pub struct Entry {
 pub struct Project {
     pub root: PathBuf,
     pub meta: ProjectMeta,
-    /// Sorted oldest first by `created`.
+    /// Sorted oldest day first, and within a day in the user's order.
     pub entries: Vec<Entry>,
     /// Every file in `cover/`, sorted.
     pub cover_images: Vec<String>,
@@ -226,6 +232,7 @@ mod tests {
             date: NaiveDate::from_ymd_opt(2026, 6, 10),
             created: DateTime::parse_from_rfc3339("2026-06-10T09:00:00+02:00")
                 .expect("valid test timestamp"),
+            order: None,
             image: image.map(str::to_owned),
             author: None,
             rest: BTreeMap::new(),
@@ -281,6 +288,7 @@ mod tests {
             date: NaiveDate::from_ymd_opt(2026, 6, 10),
             created: DateTime::parse_from_rfc3339("2026-06-10T01:00:00+02:00")
                 .expect("valid test timestamp"),
+            order: None,
             image: None,
             author: None,
             rest: BTreeMap::new(),
@@ -299,6 +307,7 @@ mod tests {
             date: None,
             created: DateTime::parse_from_rfc3339("2026-06-10T01:00:00+02:00")
                 .expect("valid test timestamp"),
+            order: None,
             image: None,
             author: None,
             rest: BTreeMap::new(),

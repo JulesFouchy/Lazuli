@@ -6,7 +6,7 @@
 // every machine, and any of them can be taken back here.
 
 import type { TrashedItem } from "./api";
-import { restoreTrashed, trashContents } from "./api";
+import { restoreTrashed, showSmall, trashContents } from "./api";
 import { formatRealWorld } from "./dates";
 import { t } from "./i18n";
 import { plainText } from "./markdown";
@@ -14,23 +14,24 @@ import { openModal, replaceModalBody } from "./modal";
 import { HAS_RECYCLE_BIN } from "./platform";
 import { el, toastError } from "./ui";
 
-export function openTrashDialog(): void {
+/** `root` is the open project's folder, which the pictures are read from. */
+export function openTrashDialog(root: string): void {
   openModal({
     title: t("Trash"),
     body: el("p", { class: "empty", text: t("Reading…") }),
   });
-  void refresh();
+  void refresh(root);
 }
 
-async function refresh(): Promise<void> {
+async function refresh(root: string): Promise<void> {
   try {
-    replaceModalBody(body(await trashContents()));
+    replaceModalBody(body(root, await trashContents()));
   } catch (err) {
     toastError(t("Could not read the trash"), err);
   }
 }
 
-function body(items: TrashedItem[]): HTMLElement {
+function body(root: string, items: TrashedItem[]): HTMLElement {
   if (items.length === 0) {
     return el("p", {
       class: "empty",
@@ -49,14 +50,29 @@ function body(items: TrashedItem[]): HTMLElement {
             : "Deleted things wait here for thirty days, then are gone for good. The folder is in your project, so you can also dig through it yourself.",
         ),
     }),
-    el("ul", { class: "trash" }, ...items.map(row)),
+    el("ul", { class: "trash" }, ...items.map((item) => row(root, item))),
   );
 }
 
-function row(item: TrashedItem): HTMLElement {
+function row(root: string, item: TrashedItem): HTMLElement {
   return el(
     "li",
     { class: "trash__row" },
+    // The space is kept where there is no picture, so the names line up.
+    el(
+      "div",
+      { class: "trash__picture" },
+      item.picture !== null &&
+        showSmall(
+          el("img", {
+            alt: "",
+            loading: "lazy",
+            decoding: "async",
+          }) as HTMLImageElement,
+          root,
+          ...item.picture.split("/"),
+        ),
+    ),
     el(
       "div",
       { class: "trash__what" },
@@ -67,7 +83,7 @@ function row(item: TrashedItem): HTMLElement {
       ? el("button", {
           class: "button button--ghost",
           text: t("Put back"),
-          onclick: () => void putBack(item),
+          onclick: () => void putBack(root, item),
         })
       : // Nothing to offer: the contents are in the Recycle Bin now, and the
         // record left behind is only what stops another machine putting the
@@ -76,7 +92,7 @@ function row(item: TrashedItem): HTMLElement {
   );
 }
 
-async function putBack(item: TrashedItem): Promise<void> {
+async function putBack(root: string, item: TrashedItem): Promise<void> {
   try {
     await restoreTrashed(item.id);
   } catch (err) {
@@ -84,7 +100,7 @@ async function putBack(item: TrashedItem): Promise<void> {
   }
   // Whether or not it worked: a failure usually means it is already gone, and
   // the re-read is what takes the row away.
-  await refresh();
+  await refresh(root);
 }
 
 /**

@@ -694,7 +694,7 @@ input {
   --photo-stroke: 1.5px;
 }
 
-/* --- dragging a row ------------------------------------------------------
+/* --- dragging a row or a card --------------------------------------------
  *
  * The thing under the pointer is a copy: the original stays in the list and is
  * moved along it as the pointer passes each neighbour, which is what shows
@@ -710,6 +710,8 @@ input {
   box-shadow: var(--shadow-2);
   opacity: 0.9;
   pointer-events: none;
+  /* A card eases into its hover lift, which would trail behind the pointer. */
+  transition: none;
 }
 
 .drag-source {
@@ -1227,8 +1229,21 @@ body.dragging * {
   border-left: 2px dashed var(--line-strong);
 }
 
-.stack {
-  height: 10px;
+/* One day's entries, together. */
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Dragging one of these cards moves it, rather than selecting its text or
+   lifting its picture out of the page. */
+.day--sortable .card {
+  user-select: none;
+}
+
+.day--sortable img {
+  -webkit-user-drag: none;
 }
 
 /* --- modal --------------------------------------------------------------- */
@@ -1686,6 +1701,21 @@ body.dragging * {
 
 .trash__row:last-child {
   border-bottom: none;
+}
+
+.trash__picture {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.trash__picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .trash__what {

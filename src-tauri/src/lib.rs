@@ -99,6 +99,7 @@ pub fn run() {
             commands::show_spelling_suggestions,
             commands::create_entry,
             commands::update_entry,
+            commands::set_day_order,
             commands::import_images,
             commands::import_image_bytes,
             commands::trash_image,

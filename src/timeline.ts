@@ -23,6 +23,8 @@ export interface TimelineHandlers {
   /** A click anywhere else on the card. */
   editEntry: (entry: Entry) => void;
   deleteEntry: (entry: Entry) => void;
+  /** A press on a card that shares its day, which may become a drag. */
+  dragEntry: (event: PointerEvent, card: HTMLElement) => void;
   /** Settle an entry that arrived in more than one version. */
   resolveConflict: (entry: Entry, version: number) => void;
 }
@@ -65,27 +67,60 @@ export function renderTimeline(
     return container;
   }
 
-  // Always reason about gaps oldest-first, then flip for display, so the
-  // arithmetic does not have to care which way the page runs.
-  const ordered = entries;
-  const pieces: HTMLElement[] = [];
+  // Always reason about days and gaps oldest-first, then flip for display, so
+  // the arithmetic does not have to care which way the page runs.
+  const days: Entry[][] = [];
+  for (const entry of entries) {
+    const day = days[days.length - 1];
+    if (day?.[0].journal_date === entry.journal_date) day.push(entry);
+    else days.push([entry]);
+  }
 
-  ordered.forEach((entry, index) => {
+  const pieces: HTMLElement[] = [];
+  days.forEach((day, index) => {
     if (index > 0) {
-      const previous = ordered[index - 1];
-      const elapsed = daysBetween(previous.journal_date, entry.journal_date);
-      pieces.push(elapsed === 0 ? stackSpacer() : gapConnector(elapsed));
+      pieces.push(
+        gapConnector(
+          daysBetween(days[index - 1][0].journal_date, day[0].journal_date),
+        ),
+      );
     }
-    pieces.push(entryCard(project, entry, handlers));
+    pieces.push(daySection(project, day, handlers, newestFirst));
   });
 
   container.append(...(newestFirst ? pieces.reverse() : pieces));
   return container;
 }
 
-/** Two entries on the same journal day sit together with no connector. */
-function stackSpacer(): HTMLElement {
-  return el("div", { class: "stack" });
+/**
+ * One day's entries, sitting together with no connector between them.
+ *
+ * Several of them can be dragged into another order. Not while one of them is
+ * in two versions: its file may not parse, and there would be nowhere to write
+ * its place down until it is settled.
+ */
+function daySection(
+  project: Project,
+  entries: Entry[],
+  handlers: TimelineHandlers,
+  newestFirst: boolean,
+): HTMLElement {
+  const sortable =
+    entries.length > 1 && !entries.some((entry) => entry.conflict);
+  const cards = entries.map((entry) => {
+    const card = entryCard(project, entry, handlers);
+    if (sortable) {
+      card.addEventListener("pointerdown", (event) =>
+        handlers.dragEntry(event, card),
+      );
+    }
+    return card;
+  });
+  return el(
+    "div",
+    { class: sortable ? "day day--sortable" : "day" },
+    ...(newestFirst ? cards.reverse() : cards),
+  );
 }
 
 /**

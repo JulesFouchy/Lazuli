@@ -38,6 +38,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::atomic;
+use crate::model::is_image;
 use crate::paths::unique_path;
 
 /// The trash folder's name, inside a project or inside the projects directory.
@@ -96,6 +97,9 @@ pub struct TrashedItem {
     pub restorable: bool,
     /// What it is, in terms a person can recognise.
     pub what: What,
+    /// The picture to show it by: a deleted image itself, or a deleted entry's
+    /// chosen one. Relative to the root the trash is in, with forward slashes.
+    pub picture: Option<String>,
 }
 
 /// What a deletion holds, named the way the user would name it.
@@ -142,6 +146,19 @@ fn describe(payload: &Path) -> What {
         date: frontmatter.journal_date(),
         text,
     }
+}
+
+/// The picture a payload is recognised by, as a path within it: empty when the
+/// payload is itself the picture.
+fn picture_in(payload: &Path) -> Option<PathBuf> {
+    if payload.is_file() {
+        let name = payload.file_name()?.to_str()?;
+        return is_image(name).then(PathBuf::new);
+    }
+    let entry_file = payload.join(crate::store::ENTRY_FILE);
+    let (frontmatter, _) = crate::store::read_entry_file(&entry_file).ok()?;
+    let image = PathBuf::from(frontmatter.image?);
+    payload.join(&image).is_file().then_some(image)
 }
 
 /// Move `path` into `root`'s trash, returning the deletion's id.
@@ -258,8 +275,16 @@ pub fn list(root: &Path) -> Vec<TrashedItem> {
             let restorable = !marker.purged;
             // A purged deletion has no payload left to describe, so its own
             // record is all there is to go on.
-            let what = payload_of(&entry.path()).map_or_else(
-                |_| What::File {
+            let payload = payload_of(&entry.path()).ok();
+            let picture = payload.as_ref().and_then(|payload| {
+                let within = picture_in(payload)?;
+                // `components` drops the trailing slash joining nothing leaves.
+                let picture: PathBuf = payload.join(within).components().collect();
+                let relative = picture.strip_prefix(root).ok()?;
+                Some(relative.to_str()?.replace('\\', "/"))
+            });
+            let what = payload.map_or_else(
+                || What::File {
                     name: marker
                         .path
                         .rsplit('/')
@@ -274,6 +299,7 @@ pub fn list(root: &Path) -> Vec<TrashedItem> {
                 marker,
                 restorable,
                 what,
+                picture,
             })
         })
         .collect();
@@ -370,8 +396,6 @@ fn copy_recursively(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The payload inside a deletion folder: the one thing in it that is not the
-/// marker.
 /// Pass an expired payload one step further down the line, if there is one.
 ///
 /// On a desktop there is: the system's own trash, which is a second grace
@@ -399,6 +423,8 @@ fn hand_on(payload: &Path) -> bool {
     }
 }
 
+/// The payload inside a deletion folder: the one thing in it that is not the
+/// marker.
 fn payload_of(folder: &Path) -> Result<PathBuf> {
     fs::read_dir(folder)
         .with_context(|| format!("reading {}", folder.display()))?
@@ -653,6 +679,41 @@ mod tests {
                 name: "photo.jpg".into()
             }
         );
+    }
+
+    #[test]
+    fn a_deleted_image_is_its_own_picture() {
+        let (dir, entry) = project("trash-picture");
+        let id = put(&dir.0, &entry.join("photo.jpg"), None).expect("should trash");
+        let picture = list(&dir.0)[0].picture.clone();
+        assert_eq!(picture, Some(format!(".lazuli-trash/{id}/photo.jpg")));
+    }
+
+    #[test]
+    fn a_deleted_entry_is_shown_by_its_chosen_picture() {
+        let entry_with = |image: &str| {
+            let (dir, entry) = project("trash-entry-picture");
+            fs::write(
+                entry.join("entry.md"),
+                format!("---\ncreated: 2026-09-20T10:00:00+02:00\nimage: {image}\n---\n\nHi.\n"),
+            )
+            .expect("should write");
+            let id = put(&dir.0, &entry, None).expect("should trash");
+            (list(&dir.0)[0].picture.clone(), id)
+        };
+        let (chosen, id) = entry_with("photo.jpg");
+        assert_eq!(chosen, Some(format!(".lazuli-trash/{id}/an-entry/photo.jpg")));
+        assert_eq!(entry_with("null").0, None);
+        assert_eq!(entry_with("gone.jpg").0, None);
+    }
+
+    #[test]
+    fn a_deleted_note_has_no_picture() {
+        // What settling a conflict leaves: an `entry.md` on its own.
+        let (dir, entry) = project("trash-note");
+        fs::write(entry.join("entry.md"), "text").expect("should write");
+        put(&dir.0, &entry.join("entry.md"), None).expect("should trash");
+        assert_eq!(list(&dir.0)[0].picture, None);
     }
 
     #[test]
