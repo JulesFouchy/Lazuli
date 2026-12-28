@@ -1,5 +1,7 @@
 ## Triage
 
+- library of builtin free stock photos (for sport, art, life/friends, etc)
+
 - we should also be able to use video instead of an image for an entry, and would be cool if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
 
 - ctrl + scroll to zoom in/out when in project page to better see the whole timeline (and a popup you can click to reset zoom to normal) Maybe it just scales down the image, and when too small we switch to the mode where there is the small square image to the left, and the sentence to the right, which is a nice view mode in and of itself
