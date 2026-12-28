@@ -112,7 +112,8 @@ export function renderTimeline(
  * Today, at the top of the page whichever way it runs, and where an entry is
  * added.
  *
- * It is not an entry, so nothing but its date and its button takes a click.
+ * A click anywhere on it but the date adds one. The button has no handler of
+ * its own: its click reaches the card's, and a second would add two entries.
  * `today` is null only when Rust could not be asked, and the button works
  * without it.
  */
@@ -124,7 +125,7 @@ function todayCard(
   const first = project.entries[0];
   return el(
     "section",
-    { class: "card card--today" },
+    { class: "card card--today", onclick: () => handlers.addEntry() },
     el(
       "header",
       { class: "card__head" },
@@ -139,7 +140,6 @@ function todayCard(
       el("button", {
         class: "button button--primary",
         text: t("New entry"),
-        onclick: () => handlers.addEntry(),
       }),
     ),
   );
