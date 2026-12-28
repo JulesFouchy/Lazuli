@@ -388,19 +388,20 @@ function coverBody(context: EditorContext): HTMLElement {
   );
 }
 
-/** Shared by both pickers: report what a delete did and how to take it back. */
-export function announceDeletion(
-  deleted: Promise<boolean>,
+/** Report what was done, and how to take it back. */
+export function announceUndoable(
+  message: string,
+  done: Promise<boolean>,
   undo: () => void,
   onGone?: () => void,
 ): () => void {
-  return toast(t("Deleted"), {
+  return toast(message, {
     action: {
       label: t("Undo"),
-      // The toast goes up before the delete has been asked for, so the undo
-      // waits for the answer -- and does nothing if the delete turned out to
-      // fail, which would otherwise pop whatever was underneath it.
-      run: () => void deleted.then((ok) => ok && undo()),
+      // A delete's toast goes up before the delete has been asked for, so the
+      // undo waits for the answer -- and does nothing if it turned out to fail,
+      // which would otherwise pop whatever was underneath it.
+      run: () => void done.then((ok) => ok && undo()),
     },
     onGone,
   });

@@ -18,7 +18,7 @@
 //! for the user to pick from. Prose is never merged automatically, which is the
 //! rule `wip.md` set out — the app keeps both and asks.
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -241,14 +241,14 @@ fn version(label: &str, contents: &str) -> Version {
 ///
 /// The losers go to `.lazuli-trash/` rather than being removed: choosing
 /// between two versions of a sentence is exactly the kind of decision somebody
-/// wants back an hour later.
+/// wants back an hour later. What went there is returned, for [`unsettle`].
 pub fn resolve(
     root: &Path,
     dir: &Path,
     conflict: &Conflict,
     chosen: usize,
     by: Option<&str>,
-) -> Result<()> {
+) -> Result<Settled> {
     let version = conflict
         .versions
         .get(chosen)
@@ -263,7 +263,7 @@ pub fn resolve(
 
     // Then the file the user has been looking at goes to the trash, so it is
     // recoverable whichever version wins.
-    crate::trashcan::put(root, &entry_file, by)?;
+    let entry = crate::trashcan::put(root, &entry_file, by)?;
 
     let frontmatter = EntryFrontmatter {
         date: version.date,
@@ -282,8 +282,39 @@ pub fn resolve(
     crate::store::write_entry_file(dir, &frontmatter, &version.text)?;
 
     // And the sidecars, now that one of them has been chosen or rejected.
+    let mut beside = Vec::new();
     for sidecar in sidecars(dir) {
-        crate::trashcan::put(root, &sidecar, by)?;
+        beside.push(crate::trashcan::put(root, &sidecar, by)?);
+    }
+    Ok(Settled { entry, beside })
+}
+
+/// What settling a conflict put in the trash, as deletion ids.
+#[derive(Debug, Clone)]
+pub struct Settled {
+    /// `entry.md` as it was while in more than one version.
+    entry: String,
+    /// The files a syncer had left beside it.
+    beside: Vec<String>,
+}
+
+/// Put an entry back in the versions it was in before [`resolve`].
+///
+/// The version that was kept goes to the trash in its turn, since it may have
+/// been edited since. The files beside it come back first, so that a failure
+/// partway leaves the entry conflicted rather than short of a version.
+pub fn unsettle(root: &Path, dir: &Path, settled: &Settled) -> Result<()> {
+    let entry_file = dir.join(ENTRY_FILE);
+    if !entry_file.is_file() {
+        bail!("that entry is no longer there");
+    }
+    for id in &settled.beside {
+        crate::trashcan::restore(root, id)?;
+    }
+    let kept = crate::trashcan::put(root, &entry_file, None)?;
+    if let Err(err) = crate::trashcan::restore(root, &settled.entry) {
+        crate::trashcan::restore(root, &kept)?;
+        return Err(err);
     }
     Ok(())
 }

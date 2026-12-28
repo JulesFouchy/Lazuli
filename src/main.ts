@@ -43,7 +43,7 @@ import { adoptDateFormat, onDateFormatChange } from "./dates";
 import { draftOf, forgetWritten, startDraft } from "./drafts";
 import { beginDrag } from "./drag";
 import {
-  announceDeletion,
+  announceUndoable,
   deleteEntry,
   openCoverPicker,
   openEntryEditor,
@@ -575,12 +575,7 @@ const editorContext: EditorContext = {
     state.project?.entries.find((e) => e.id === id) ?? draftOf(id)?.entry ?? null,
   refresh: () => render(),
   noteDeletion: (deleted) => {
-    const offer: UndoOffer = { dismiss: () => {} };
-    offer.dismiss = announceDeletion(deleted, () => void undoInProject(), () => {
-      const at = liveOffers.indexOf(offer);
-      if (at >= 0) liveOffers.splice(at, 1);
-    });
-    liveOffers.push(offer);
+    offerProjectUndo(t("Deleted"), deleted);
   },
 };
 
@@ -625,13 +620,23 @@ interface UndoOffer {
 }
 
 /**
- * Deletion toasts still on screen, oldest first.
+ * Toasts offering an undo in the project still on screen, oldest first.
  *
- * The Rust undo stack pops the last thing trashed, which is the one the newest
+ * The Rust undo stack pops the last thing done, which is the one the newest
  * of these describes, so taking that one down on Ctrl+Z keeps the two in step:
  * every toast left is still offering exactly the undo it names.
  */
 const liveOffers: UndoOffer[] = [];
+
+/** Say what was just done in the project, and offer to take it back. */
+function offerProjectUndo(message: string, done: Promise<boolean>): void {
+  const offer: UndoOffer = { dismiss: () => {} };
+  offer.dismiss = announceUndoable(message, done, () => void undoInProject(), () => {
+    const at = liveOffers.indexOf(offer);
+    if (at >= 0) liveOffers.splice(at, 1);
+  });
+  liveOffers.push(offer);
+}
 
 /** Opening a project starts a new undo stack in Rust, so these offers are gone. */
 function dismissOffers(): void {
@@ -809,7 +814,11 @@ function deleteProject(project: ListedProject): void {
 function settleConflict(entry: Entry, version: number): void {
   const label = entry.conflict?.versions[version]?.label ?? t("that version");
   void resolveConflict(entry.id, version).then(
-    () => toast(t("Kept {version}", { version: label })),
+    () =>
+      offerProjectUndo(
+        t("Kept {version}", { version: label }),
+        Promise.resolve(true),
+      ),
     (err) => toastError(t("Could not settle that entry"), err),
   );
 }
@@ -1383,9 +1392,9 @@ async function runUndo(): Promise<void> {
 }
 
 /**
- * Take back the last deletion made inside a project.
+ * Take back the last deletion made inside a project, or conflict settled there.
  *
- * A deletion's own Undo button comes straight here: its toast can outlive the
+ * A toast's own Undo button comes straight here: the toast can outlive the
  * project's page, and Rust keeps the project open behind the launch screen.
  */
 async function undoInProject(): Promise<void> {

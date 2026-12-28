@@ -1281,6 +1281,41 @@ mod tests {
     }
 
     #[test]
+    fn a_settled_conflict_can_be_taken_back() {
+        let dir = TempDir::new("conflict-unsettle");
+        create_project(&dir.0, "P").expect("should create");
+        let entry = dir.0.join(ENTRIES_DIR).join("conflicted");
+        fs::create_dir_all(&entry).expect("should create");
+        for (name, text) in [(ENTRY_FILE, "Mine."), ("entry-LAPTOP.md", "Theirs.")] {
+            fs::write(
+                entry.join(name),
+                format!("---\ndate: 2026-06-10\ncreated: 2026-06-10T09:00:00+02:00\nimage: null\n---\n\n{text}\n"),
+            )
+            .expect("should write");
+        }
+        let conflict_now = || {
+            read_project(&dir.0).expect("should read").entries[0]
+                .conflict
+                .clone()
+        };
+
+        let before = conflict_now().expect("should be conflicted");
+        let settled = crate::conflicts::resolve(&dir.0, &entry, &before, 1, None)
+            .expect("should resolve");
+        assert_eq!(conflict_now(), None);
+
+        crate::conflicts::unsettle(&dir.0, &entry, &settled).expect("should unsettle");
+        assert_eq!(conflict_now(), Some(before));
+        // Only the version that had been kept is in the trash now.
+        assert_eq!(crate::trashcan::list(&dir.0).len(), 1);
+
+        // Its deletions are back already, so a second time changes nothing.
+        let before = conflict_now();
+        assert!(crate::conflicts::unsettle(&dir.0, &entry, &settled).is_err());
+        assert_eq!(conflict_now(), before);
+    }
+
+    #[test]
     fn settling_a_conflict_keeps_the_entry_created_stamp() {
         // It says when the entry was made, which choosing between two sentences
         // does not change — and it is what orders entries sharing a day.

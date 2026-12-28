@@ -45,6 +45,17 @@ impl<E: Into<anyhow::Error>> From<E> for CmdError {
 
 type CmdResult<T> = std::result::Result<T, CmdError>;
 
+/// One thing Ctrl+Z can take back.
+#[derive(Debug, Clone)]
+enum Undoable {
+    Deletion(Trashed),
+    /// A conflict settled by keeping one version of the entry `id`.
+    Settling {
+        id: String,
+        settled: conflicts::Settled,
+    },
+}
+
 /// One deleted thing, remembered so Ctrl+Z can put it back.
 #[derive(Debug, Clone)]
 struct Trashed {
@@ -80,7 +91,7 @@ struct OpenProject {
     snapshot: Project,
     /// Held so the watcher stays alive. Taken and stopped by [`Self::close`].
     watcher: Option<ProjectWatcher>,
-    undo: Vec<Trashed>,
+    undo: Vec<Undoable>,
 }
 
 impl OpenProject {
@@ -788,12 +799,12 @@ pub fn trash_image(
         let deletion = trashcan::put(&root, &path, None)?;
         push_undo(
             open,
-            Trashed {
+            Undoable::Deletion(Trashed {
                 id: deletion,
                 what: Deleted::File(filename.clone()),
                 cleared_choice_for,
                 cleared_cover,
-            },
+            }),
         );
         Ok(())
     })?;
@@ -812,19 +823,19 @@ pub fn trash_entry(app: AppHandle, state: State<AppState>, id: String) -> CmdRes
         let deletion = trashcan::put(&root, &dir, None)?;
         push_undo(
             open,
-            Trashed {
+            Undoable::Deletion(Trashed {
                 id: deletion,
                 what: Deleted::Entry,
                 cleared_choice_for: None,
                 cleared_cover: false,
-            },
+            }),
         );
         Ok(())
     })?;
     Ok(())
 }
 
-fn push_undo(open: &mut OpenProject, record: Trashed) {
+fn push_undo(open: &mut OpenProject, record: Undoable) {
     open.undo.push(record);
     if open.undo.len() > MAX_UNDO {
         open.undo.remove(0);
@@ -840,7 +851,7 @@ pub struct UndoOutcome {
     pub more: bool,
 }
 
-/// Restore the most recent deletion.
+/// Take back the most recent deletion, or settling of a conflict.
 #[tauri::command]
 pub fn undo_delete(app: AppHandle, state: State<AppState>) -> CmdResult<Option<UndoOutcome>> {
     Ok(with_project(&app, &state, |open| {
@@ -848,6 +859,26 @@ pub fn undo_delete(app: AppHandle, state: State<AppState>) -> CmdResult<Option<U
             return Ok(None);
         };
         let root = root_of(open);
+        let outcome = |message| UndoOutcome {
+            message,
+            more: !open.undo.is_empty(),
+        };
+        let record = match record {
+            Undoable::Deletion(record) => record,
+            Undoable::Settling { id, settled } => {
+                let dir = store::entry_dir(&root, &id);
+                return Ok(Some(outcome(
+                    match conflicts::unsettle(&root, &dir, &settled) {
+                        Ok(()) => say(
+                            "Every version of the entry is back",
+                            "Toutes les versions de l’entrée sont revenues",
+                        )
+                        .to_owned(),
+                        Err(err) => could_not_undo(&err),
+                    },
+                )));
+            }
+        };
         let message = match trashcan::restore(&root, &record.id) {
             Ok(restored_as) => {
                 // Re-point the entry or cover at the file, under whatever name
@@ -881,16 +912,17 @@ pub fn undo_delete(app: AppHandle, state: State<AppState>) -> CmdResult<Option<U
             // The trash was emptied by hand, or the deletion is old enough that
             // its contents have gone on to the system Recycle Bin. The record is
             // already popped, so a second Ctrl+Z moves further back.
-            Err(err) => say(
-                format!("Could not undo: {err:#}"),
-                format!("Impossible d’annuler : {err:#}"),
-            ),
+            Err(err) => could_not_undo(&err),
         };
-        Ok(Some(UndoOutcome {
-            message,
-            more: !open.undo.is_empty(),
-        }))
+        Ok(Some(outcome(message)))
     })?)
+}
+
+fn could_not_undo(err: &anyhow::Error) -> String {
+    say(
+        format!("Could not undo: {err:#}"),
+        format!("Impossible d’annuler : {err:#}"),
+    )
 }
 
 /// Run blocking filesystem work away from the main thread.
@@ -1208,13 +1240,15 @@ pub fn resolve_conflict(
             .conflict
             .as_ref()
             .ok_or_else(|| anyhow!("that entry is not in two minds"))?;
-        conflicts::resolve(
+        let settled = conflicts::resolve(
             &root,
             &store::entry_dir(&root, &id),
             conflict,
             version,
             me.as_ref().map(|(id, _)| id.as_str()),
-        )
+        )?;
+        push_undo(open, Undoable::Settling { id, settled });
+        Ok(())
     })?;
     Ok(())
 }

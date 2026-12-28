@@ -7,6 +7,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 ## 0.5.1 — unreleased
 
 - **Rename a project or change its cover from the projects list**, by right-clicking it, or with a long press on a phone. Both are also at the top of Settings while a project is open.
+- **Undo works after choosing between two versions of an entry**, with the button in the message or with Ctrl+Z. Both versions come back, and the question with them.
 - Delete is always red in the menu on a phone, where there is no hover to show it.
 - The Undo message stays on screen for fifteen seconds on a phone, rather than six.
 - **The Trash button is gone.** Undo and Ctrl+Z take back what you just deleted, as before. What you delete still stays for thirty days in the `.lazuli-trash/` folder inside the project, where you can take it back by hand.
