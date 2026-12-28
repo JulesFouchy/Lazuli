@@ -43,6 +43,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::atomic;
 use crate::model::is_image;
 use crate::store::{COVER_DIR, ENTRIES_DIR};
+use crate::trashcan;
 
 /// Where thumbnails live inside a project.
 pub const THUMBS_DIR: &str = ".lazuli-thumbs";
@@ -186,9 +187,19 @@ fn forget_orphans(root: &Path, images: &[PathBuf]) -> usize {
     removed
 }
 
-/// Every image shown from the project: each entry's, and every cover.
+/// Every image shown from the project: each entry's, every cover, and what the
+/// trash shows its deletions by.
 fn originals(root: &Path) -> Vec<PathBuf> {
     let mut found = files_in(&root.join(COVER_DIR));
+    found.extend(
+        trashcan::restorable(root)
+            .into_iter()
+            .filter_map(|item| item.picture)
+            .map(|picture| {
+                let path = picture.path.replace('/', std::path::MAIN_SEPARATOR_STR);
+                picture.root.join(path)
+            }),
+    );
     if let Ok(entries) = fs::read_dir(root.join(ENTRIES_DIR)) {
         for entry in entries.filter_map(|entry| entry.ok()) {
             if entry.path().is_dir() {
@@ -389,6 +400,24 @@ mod tests {
 
         assert_eq!(build_all(&dir.0), 3);
         assert_eq!(build_all(&dir.0), 0, "nothing left to do");
+    }
+
+    #[test]
+    fn a_picture_in_the_trash_has_a_thumbnail_too() {
+        let dir = TempDir::new("thumb-trash");
+        let image = dir.0.join("entries").join("one").join("photo.png");
+        write_png(&image, 200);
+        build_all(&dir.0);
+        let id = trashcan::put(&dir.0, &image, None).expect("should trash");
+
+        assert_eq!(build_all(&dir.0), 1);
+        let trashed = dir.0.join(trashcan::TRASH_DIR).join(&id).join("photo.png");
+        assert!(path_for(&dir.0, &trashed).expect("inside").is_file());
+        assert_eq!(build_all(&dir.0), 0, "and it is not swept up as an orphan");
+
+        trashcan::restore(&dir.0, &id).expect("should restore");
+        build_all(&dir.0);
+        assert!(!path_for(&dir.0, &trashed).expect("inside").exists());
     }
 
     #[test]

@@ -81,6 +81,7 @@ import { startTheme } from "./theme";
 import { displayedEntries, renderTimeline } from "./timeline";
 import { storageGranted, storageRequest } from "./storage-access";
 import { startTitlebar } from "./titlebar";
+import { openTrashDialog } from "./trash-view";
 import { onSwipe } from "./swipe";
 import { clear, el, isEditing, settled, toast, toastError } from "./ui";
 
@@ -335,6 +336,11 @@ function projectRow(project: ListedProject, list: HTMLElement): HTMLElement {
                 },
               ]
             : []),
+          {
+            label: t("Restore deleted items"),
+            hint: t("Entries and pictures deleted in the last thirty days."),
+            run: () => openTrashDialog(project.path, render),
+          },
           {
             label: t("Delete"),
             hint: t("Moves the whole project folder into the trash, where it stays for thirty days."),
@@ -984,7 +990,9 @@ type Modal =
   | { kind: "view"; id: string }
   | { kind: "cover" }
   | { kind: "new-project" }
-  | { kind: "settings" };
+  | { kind: "settings" }
+  /** What can be restored: in the project, or the deleted projects. */
+  | { kind: "trash" };
 
 interface Place {
   /** Project folder, or null for the launch screen. */
@@ -1039,7 +1047,12 @@ function isPlace(value: unknown): value is Place {
   if (!modal || typeof modal !== "object") return false;
   const { kind, id } = modal as Record<string, unknown>;
   if (kind === "entry" || kind === "view") return typeof id === "string";
-  return kind === "cover" || kind === "new-project" || kind === "settings";
+  return (
+    kind === "cover" ||
+    kind === "new-project" ||
+    kind === "settings" ||
+    kind === "trash"
+  );
 }
 
 /**
@@ -1314,7 +1327,16 @@ function showModal(modal: Modal): void {
       openNewProjectDialog(projectCreated);
       break;
     case "settings":
-      openSettingsDialog(project, () => openHere({ kind: "cover" }));
+      openSettingsDialog(project, {
+        changeCover: () => openHere({ kind: "cover" }),
+        restoreDeleted: () => openHere({ kind: "trash" }),
+      });
+      break;
+    case "trash":
+      openTrashDialog(project?.root ?? null, () => {
+        // An open project redraws from the rescan; the list has to be asked.
+        if (!state.project) render();
+      });
       break;
   }
 }
@@ -1333,13 +1355,11 @@ onModalDismissed(() => {
   // without doing the work of leaving — including putting the page back on the
   // entry the viewer ended on.
   const underneath = history[cursor - 1];
-  // The cover picker is also opened from Settings, and closes back onto it.
-  const fromSettings =
-    here().modal?.kind === "cover" && underneath?.modal?.kind === "settings";
   if (
     underneath &&
     underneath.project === here().project &&
-    (underneath.modal === null || fromSettings)
+    // A dialog opened from Settings closes back onto it.
+    (underneath.modal === null || underneath.modal.kind === "settings")
   ) {
     stepTo(cursor - 1);
   } else {

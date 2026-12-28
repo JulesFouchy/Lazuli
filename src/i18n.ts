@@ -117,8 +117,8 @@ const FRENCH = {
   "Two copies of this entry arrived. Keep one.":
     "Cette entrée est arrivée en deux exemplaires. Gardez-en un.",
   "Keep this one": "Garder celle-ci",
-  "The one you do not keep stays in the project's .lazuli-trash folder for thirty days.":
-    "Celle que vous ne gardez pas reste trente jours dans le dossier .lazuli-trash du projet.",
+  "The one you do not keep can be restored from Settings for thirty days.":
+    "Celle que vous ne gardez pas peut être restaurée depuis les Paramètres pendant trente jours.",
   "that version": "cette version",
   "Kept {version}": "Version gardée : {version}",
   "Could not settle that entry": "Impossible de régler cette entrée",
@@ -176,6 +176,24 @@ const FRENCH = {
     "La caméra est déjà utilisée par une autre application.",
   "The camera could not be started: {error}":
     "La caméra n’a pas pu démarrer : {error}",
+
+  // Taking back what was deleted
+  "Restore deleted items": "Restaurer des éléments supprimés",
+  "Entries and pictures deleted in the last thirty days.":
+    "Les entrées et les photos supprimées ces trente derniers jours.",
+  "Restore a deleted project": "Restaurer un projet supprimé",
+  "Reading…": "Lecture…",
+  "Nothing to restore.": "Rien à restaurer.",
+  "Could not read what was deleted": "Impossible de lire ce qui a été supprimé",
+  Restore: "Restaurer",
+  Restored: "Restauré",
+  "Could not restore it": "Impossible de restaurer cet élément",
+  "Version not kept: {text}": "Version non gardée : {text}",
+  "Deleted today": "Supprimé aujourd’hui",
+  "Deleted yesterday": "Supprimé hier",
+  "Deleted {days} days ago": "Supprimé il y a {days} jours",
+  "1 day left": "encore 1 jour",
+  "{days} days left": "encore {days} jours",
 
   // You, and everybody else
   "Your name and picture": "Votre nom et votre photo",
@@ -254,7 +272,6 @@ const FRENCH = {
   Maximise: "Agrandir",
   Minimise: "Réduire",
   Close: "Fermer",
-  Restore: "Restaurer",
   "Could not maximise the window": "Impossible d’agrandir la fenêtre",
   "Could not minimise the window": "Impossible de réduire la fenêtre",
   "Could not close the window": "Impossible de fermer la fenêtre",

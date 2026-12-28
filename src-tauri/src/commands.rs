@@ -62,7 +62,7 @@ struct Trashed {
     /// The deletion's id in the project's own trash folder.
     ///
     /// An id rather than a path because the file is still in the project, where
-    /// deletions older than this session can only be taken back by hand.
+    /// [`restore_trashed`] can reach it once this session is over.
     id: String,
     /// What it was, so the toast can say what came back.
     what: Deleted,
@@ -1212,6 +1212,120 @@ pub async fn restore_project(
     let actual = path.with_file_name(restored_as);
     restore_listing(app, actual.clone(), index);
     Ok(actual)
+}
+
+/// What can be restored in the project at `path`, which need not be open.
+#[tauri::command]
+pub async fn trash_contents(
+    app: AppHandle,
+    path: PathBuf,
+) -> CmdResult<Vec<trashcan::Restorable>> {
+    Ok(off_thread(move || {
+        // The dialog shows pictures of a project that may never have been opened.
+        for folder in [
+            path.join(trashcan::TRASH_DIR),
+            path.join(thumbs::THUMBS_DIR).join(trashcan::TRASH_DIR),
+        ] {
+            let _ = app.asset_protocol_scope().allow_directory(folder, true);
+        }
+        let mut items = trashcan::restorable(&path);
+        items.retain(|item| !matches!(item.what, trashcan::What::Project { .. }));
+        Ok(items)
+    })
+    .await?)
+}
+
+/// Put one deleted thing back into the project at `path`.
+///
+/// A picture is chosen again when nothing else is, since deleting the chosen
+/// one is what cleared the choice.
+#[tauri::command]
+pub async fn restore_trashed(app: AppHandle, path: PathBuf, id: String) -> CmdResult<()> {
+    Ok(off_thread(move || {
+        let restored = trashcan::restore_to(&path, &id)?;
+        choose_if_none(&path, &restored)?;
+        // For when it is the open project; any other is read when it is opened.
+        rescan_and_emit(&app);
+        Ok(())
+    })
+    .await?)
+}
+
+/// Make a restored picture the chosen one of its entry, or of the project if it
+/// is a cover, unless one is already chosen.
+fn choose_if_none(root: &Path, restored: &Path) -> Result<()> {
+    let name = file_name_of(restored);
+    let Some(folder) = restored.parent().filter(|_| is_image(&name)) else {
+        return Ok(());
+    };
+    if folder == root.join(store::COVER_DIR) {
+        let mut meta = store::read_meta(root)?;
+        if meta.cover.is_none() {
+            meta.cover = Some(name);
+            store::write_meta(root, &meta)?;
+        }
+        return Ok(());
+    }
+    // An entry in two versions does not parse, and has its picture to settle.
+    let Ok((frontmatter, _)) = store::read_entry_file(&folder.join(store::ENTRY_FILE)) else {
+        return Ok(());
+    };
+    if frontmatter.image.is_none() {
+        store::update_entry(root, &file_name_of(folder), None, None, Some(Some(&name)))?;
+    }
+    Ok(())
+}
+
+/// Every deleted project that can be restored, latest deletion first.
+///
+/// They are in the trash of whatever the projects directory was at the time,
+/// and that moves whenever a project is created somewhere else. So the folders
+/// the listed projects are in are looked at too.
+#[tauri::command]
+pub async fn deleted_projects(app: AppHandle) -> CmdResult<Vec<trashcan::Restorable>> {
+    Ok(off_thread(move || {
+        let mut roots = HashSet::from([
+            default_projects_dir(app.clone()),
+            built_in_projects_dir(&app),
+        ]);
+        roots.extend(
+            library::read(&app)
+                .projects()
+                .iter()
+                .filter_map(|path| path.parent().map(Path::to_path_buf)),
+        );
+        let mut items: Vec<_> = roots
+            .iter()
+            .flat_map(|root| trashcan::restorable(root))
+            .filter(|item| matches!(item.what, trashcan::What::Project { .. }))
+            .collect();
+        items.sort_by_key(|item| std::cmp::Reverse(item.deleted));
+        for picture in items.iter().filter_map(|item| item.picture.as_ref()) {
+            for folder in [
+                picture.root.join(store::COVER_DIR),
+                picture.root.join(thumbs::THUMBS_DIR).join(store::COVER_DIR),
+            ] {
+                let _ = app.asset_protocol_scope().allow_directory(folder, false);
+            }
+        }
+        Ok(items)
+    })
+    .await?)
+}
+
+/// Put a deleted project back where it was, at the top of the list.
+#[tauri::command]
+pub async fn restore_deleted_project(
+    app: AppHandle,
+    trash: PathBuf,
+    id: String,
+) -> CmdResult<()> {
+    Ok(off_thread(move || {
+        let path = trashcan::restore_to(&trash, &id)?;
+        library::update(&app, |library| library.insert(path, 0));
+        Ok(())
+    })
+    .await?)
 }
 
 /// Settle a conflicted entry by keeping one of its versions.

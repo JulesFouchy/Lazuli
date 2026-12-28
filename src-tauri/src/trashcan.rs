@@ -31,14 +31,17 @@
 //! ```
 
 use anyhow::{anyhow, bail, Context, Result};
-use chrono::{DateTime, FixedOffset, Utc};
+use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::atomic;
+use crate::lang::say;
+use crate::model::is_image;
 use crate::paths::unique_path;
+use crate::store;
 
 /// The trash folder's name, inside a project or inside the projects directory.
 pub const TRASH_DIR: &str = ".lazuli-trash";
@@ -94,6 +97,123 @@ pub struct TrashedItem {
     pub marker: Marker,
 }
 
+/// Something that can still be taken back, as the UI lists it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Restorable {
+    pub id: String,
+    /// The folder whose trash it is in, which is what [`restore`] is told.
+    pub trash: PathBuf,
+    pub deleted: DateTime<FixedOffset>,
+    pub what: What,
+    pub picture: Option<Picture>,
+}
+
+/// What a deletion holds, named the way the user would name it.
+///
+/// An entry's folder is a UUID, which says nothing to anyone, so an entry is
+/// described by the day and the sentence it held instead.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum What {
+    /// The date is `None` for one deleted while its file could not be parsed.
+    Entry {
+        date: Option<NaiveDate>,
+        text: String,
+    },
+    /// The side of a conflict that was not kept.
+    Version { text: String },
+    File { name: String },
+    Project { name: String },
+}
+
+/// The picture a deletion is recognised by, and the project folder it is in,
+/// which is where its thumbnail is too.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Picture {
+    pub root: PathBuf,
+    /// Relative to `root`, with forward slashes.
+    pub path: String,
+}
+
+/// How much of an entry's text is listed: more than a row can show.
+const LABEL_CHARS: usize = 200;
+
+/// Everything in `root`'s trash that can be restored, latest deletion first.
+pub fn restorable(root: &Path) -> Vec<Restorable> {
+    let mut items: Vec<_> = list(root)
+        .into_iter()
+        .filter(|item| !item.marker.purged)
+        .filter_map(|item| {
+            let payload = payload_of(&root.join(TRASH_DIR).join(&item.id)).ok()?;
+            let (what, picture) = describe(root, &payload);
+            Some(Restorable {
+                id: item.id,
+                trash: root.to_path_buf(),
+                deleted: item.marker.deleted,
+                what,
+                picture,
+            })
+        })
+        .collect();
+    items.sort_by_key(|item| std::cmp::Reverse(item.deleted));
+    items
+}
+
+fn describe(root: &Path, payload: &Path) -> (What, Option<Picture>) {
+    let name = payload
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_owned();
+    let picture = |root: &Path, path: &Path| {
+        let relative = path.strip_prefix(root).ok()?.to_str()?;
+        path.is_file().then(|| Picture {
+            root: root.to_path_buf(),
+            path: relative.replace('\\', "/"),
+        })
+    };
+    let shortened = |text: &str| text.chars().take(LABEL_CHARS).collect::<String>();
+
+    if payload.is_dir() && store::is_project(payload) {
+        let meta = store::read_meta(payload).ok();
+        let cover = meta.as_ref().and_then(|meta| meta.cover.as_ref());
+        let shown = cover.and_then(|cover| {
+            picture(payload, &payload.join(store::COVER_DIR).join(cover))
+        });
+        let name = meta.map_or(name, |meta| meta.name);
+        (What::Project { name }, shown)
+    } else if payload.is_dir() {
+        let Ok((frontmatter, text)) = store::read_entry_file(&payload.join(store::ENTRY_FILE))
+        else {
+            let what = What::Entry {
+                date: None,
+                text: String::new(),
+            };
+            return (what, None);
+        };
+        let what = What::Entry {
+            date: Some(frontmatter.journal_date()),
+            text: shortened(&text),
+        };
+        let shown = frontmatter
+            .image
+            .and_then(|image| picture(root, &payload.join(image)));
+        (what, shown)
+    } else if is_image(&name) {
+        (What::File { name }, picture(root, payload))
+    } else if name.to_ascii_lowercase().ends_with(".md") {
+        let text = match store::read_entry_file(payload) {
+            Ok((_, text)) => text,
+            // Conflict markers and all: it is what there is to recognise it by.
+            Err(_) => fs::read_to_string(payload).unwrap_or_default(),
+        };
+        let text = shortened(&text);
+        (What::Version { text }, None)
+    } else {
+        (What::File { name }, None)
+    }
+}
+
 /// Move `path` into `root`'s trash, returning the deletion's id.
 ///
 /// A path inside `root` — an entry or an image inside its project — records
@@ -147,6 +267,16 @@ pub fn put(root: &Path, path: &Path, by: Option<&str>) -> Result<String> {
 /// occupant is the file the user has been looking at and may already be a
 /// chosen image, and it should not change name under them.
 pub fn restore(root: &Path, id: &str) -> Result<String> {
+    let destination = restore_to(root, id)?;
+    Ok(destination
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_owned())
+}
+
+/// [`restore`], returning the whole path it landed at.
+pub fn restore_to(root: &Path, id: &str) -> Result<PathBuf> {
     let folder = root.join(TRASH_DIR).join(id);
     let marker = read_marker(&folder)?;
     if marker.purged {
@@ -170,6 +300,14 @@ pub fn restore(root: &Path, id: &str) -> Result<String> {
     let parent = original
         .parent()
         .ok_or_else(|| anyhow!("{} has no parent folder", original.display()))?;
+    // Making the folder again would leave a picture in an entry that is not
+    // one, and take the name the entry itself comes back under.
+    if parent.parent() == Some(&root.join(store::ENTRIES_DIR)) && !parent.is_dir() {
+        bail!(say(
+            "the entry it belongs to is deleted too. Restore that one first.",
+            "l’entrée dont il fait partie est supprimée aussi. Restaurez-la d’abord.",
+        ));
+    }
     fs::create_dir_all(parent)
         .with_context(|| format!("creating {}", parent.display()))?;
 
@@ -187,11 +325,7 @@ pub fn restore(root: &Path, id: &str) -> Result<String> {
     fs::remove_dir_all(&folder)
         .with_context(|| format!("clearing {}", folder.display()))?;
 
-    Ok(destination
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or(name)
-        .to_owned())
+    Ok(destination)
 }
 
 /// Everything in `root`'s trash, in no particular order.
@@ -546,6 +680,84 @@ mod tests {
         restore(&moved, &id).expect("should restore at the new path");
         assert!(moved.join("entries/an-entry/photo.jpg").exists());
         let _ = fs::rename(&moved, &dir.0);
+    }
+
+    #[test]
+    fn what_can_be_restored_is_described_by_what_it_held() {
+        let (dir, entry) = project("trash-describe");
+        let write = |name: &str, image: &str, text: &str| {
+            fs::write(
+                entry.join(name),
+                format!("---\ndate: 2026-09-20\ncreated: 2026-09-20T10:00:00+02:00\nimage: {image}\n---\n\n{text}\n"),
+            )
+            .expect("should write");
+        };
+        write("entry-LAPTOP.md", "null", "The other side.");
+        write("entry.md", "photo.jpg", "The day the roof went on.");
+        fs::write(entry.join("spare.jpg"), b"pixels").expect("should write");
+
+        let version = put(&dir.0, &entry.join("entry-LAPTOP.md"), None).expect("should trash");
+        let image = put(&dir.0, &entry.join("spare.jpg"), None).expect("should trash");
+        let whole = put(&dir.0, &entry, None).expect("should trash");
+
+        let items = restorable(&dir.0);
+        let find = |id: &str| items.iter().find(|item| item.id == id).expect("is listed");
+        assert_eq!(
+            find(&version).what,
+            What::Version { text: "The other side.".into() }
+        );
+        assert_eq!(find(&image).what, What::File { name: "spare.jpg".into() });
+        assert_eq!(
+            find(&whole).what,
+            What::Entry {
+                date: NaiveDate::from_ymd_opt(2026, 9, 20),
+                text: "The day the roof went on.".into()
+            }
+        );
+        let shown = |id| find(id).picture.clone().map(|picture| picture.path);
+        assert_eq!(shown(&version), None);
+        assert_eq!(shown(&image), Some(format!(".lazuli-trash/{image}/spare.jpg")));
+        assert_eq!(
+            shown(&whole),
+            Some(format!(".lazuli-trash/{whole}/an-entry/photo.jpg"))
+        );
+    }
+
+    #[test]
+    fn a_picture_waits_for_its_entry_to_be_restored() {
+        let (dir, entry) = project("trash-order");
+        let image = put(&dir.0, &entry.join("photo.jpg"), None).expect("should trash");
+        let whole = put(&dir.0, &entry, None).expect("should trash");
+
+        assert!(restore(&dir.0, &image).is_err());
+        assert!(!entry.exists(), "no folder without an entry in it");
+        restore(&dir.0, &whole).expect("should restore");
+        restore(&dir.0, &image).expect("should restore");
+        assert!(entry.join("photo.jpg").is_file());
+    }
+
+    #[test]
+    fn a_deleted_project_is_described_by_its_name_and_cover() {
+        let dir = TempDir::new("trash-project");
+        let project = dir.0.join("Trip");
+        store::create_project(&project, "**Trip**").expect("should create");
+        let mut meta = store::read_meta(&project).expect("should read");
+        meta.cover = Some("roof.jpg".into());
+        store::write_meta(&project, &meta).expect("should write");
+        fs::create_dir_all(project.join("cover")).expect("should create");
+        fs::write(project.join("cover/roof.jpg"), b"pixels").expect("should write");
+
+        let id = put(&dir.0, &project, None).expect("should trash");
+        let item = restorable(&dir.0).remove(0);
+        assert_eq!(item.what, What::Project { name: "**Trip**".into() });
+        assert_eq!(
+            item.picture,
+            Some(Picture {
+                root: dir.0.join(TRASH_DIR).join(&id).join("Trip"),
+                path: "cover/roof.jpg".into()
+            })
+        );
+        assert_eq!(restore_to(&dir.0, &id).expect("should restore"), project);
     }
 
     #[test]

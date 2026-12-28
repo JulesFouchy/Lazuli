@@ -43,7 +43,8 @@ const LANGUAGES: { value: LanguageChoice; label: string }[] = [
 
 /**
  * `project` is the one on screen, when there is one: its own fields come first,
- * and see `profileSection`. `changeCover` opens the cover picker.
+ * and see `profileSection`. `restoreDeleted` offers what was deleted from it, or
+ * the deleted projects when there is none.
  *
  * There is no Save and no Cancel: every control applies as it is touched, and
  * the page behind the dialog is the preview. A setting you can see the effect
@@ -52,7 +53,7 @@ const LANGUAGES: { value: LanguageChoice; label: string }[] = [
  */
 export function openSettingsDialog(
   project: Project | null,
-  changeCover: () => void,
+  open: { changeCover: () => void; restoreDeleted: () => void },
 ): void {
   const body = el("div", { class: "modal__body-inner" });
 
@@ -195,7 +196,7 @@ export function openSettingsDialog(
   const stop = onAppearanceChange(paint);
 
   const name = project && nameField(project);
-  if (project && name) body.append(name.node, coverField(project, changeCover));
+  if (project && name) body.append(name.node, coverField(project, open.changeCover));
 
   body.append(
     el(
@@ -229,8 +230,19 @@ export function openSettingsDialog(
       el("label", { text: t("Language") }),
       languageRow,
     ),
-    // Last, because it matters only to whoever shares a project.
+    // Low down, because it matters only to whoever shares a project.
     profileSection(project),
+    el(
+      "div",
+      { class: "settings__restore" },
+      el("button", {
+        class: "button",
+        text: project
+          ? t("Restore deleted items")
+          : t("Restore a deleted project"),
+        onclick: open.restoreDeleted,
+      }),
+    ),
   );
 
   openModal({

@@ -368,6 +368,37 @@ export const trashEntry = (id: string) => invoke<void>("trash_entry", { id });
 
 export const undoDelete = () => invoke<UndoOutcome | null>("undo_delete");
 
+/** Something deleted that can still be restored. */
+export interface TrashedItem {
+  id: string;
+  /** The folder whose trash it is in. */
+  trash: string;
+  /** RFC 3339, with the offset it was deleted in. */
+  deleted: string;
+  what:
+    | { kind: "entry"; date: string | null; text: string }
+    /** The side of a conflict that was not kept. */
+    | { kind: "version"; text: string }
+    | { kind: "file"; name: string }
+    | { kind: "project"; name: string };
+  /** What to show it by: `path` is relative to the project folder `root`. */
+  picture: { root: string; path: string } | null;
+}
+
+/** What can be restored in a project, open or not, latest deletion first. */
+export const trashContents = (path: string) =>
+  invoke<TrashedItem[]>("trash_contents", { path });
+
+export const restoreTrashed = (path: string, id: string) =>
+  invoke<void>("restore_trashed", { path, id });
+
+export const deletedProjects = () =>
+  invoke<TrashedItem[]>("deleted_projects");
+
+/** Put a deleted project back where it was, at the top of the list. */
+export const restoreDeletedProject = (trash: string, id: string) =>
+  invoke<void>("restore_deleted_project", { trash, id });
+
 /**
  * Mirror the theme choice into the Rust settings file.
  *

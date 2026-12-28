@@ -33,7 +33,7 @@ Open the folder in an editor, a git repo, or Explorer and it still makes sense. 
 
 An entry that comes back from a merge in two versions says so on its card, with both versions and a button under each — nothing is merged for you, and the version you do not keep goes to `.lazuli-trash/`. An entry records who wrote it, and a card shows that name and picture only once a project has more than one author — put a project somewhere two people can both write to and the timeline says who did what; keep it to yourself and nothing changes. Your own name and picture are in Settings, and are copied into each project you write in so that whoever opens it can see them.
 
-Nothing is thrown away on your behalf: every image you tried for an entry stays in its folder, the app just records which one is chosen. Deleting is always something you did, and Ctrl+Z takes it back — what you delete moves into `.lazuli-trash/` inside the project, where it stays for thirty days before being passed on to the Recycle Bin. It is in the folder the whole time, so you can take it back by hand, and so can the other machines the folder reaches.
+Nothing is thrown away on your behalf: every image you tried for an entry stays in its folder, the app just records which one is chosen. Deleting is always something you did, and Ctrl+Z takes it back — what you delete moves into `.lazuli-trash/` inside the project, where it stays for thirty days before being passed on to the Recycle Bin. Until then "Restore deleted items", on a project's right-click menu and in its Settings, puts it back, on any machine the folder reaches.
 
 ## Syncing, and sharing
 
@@ -47,7 +47,7 @@ What Lazuli does is stay correct while something else moves the files:
 
 - Two devices adding entries never collide, because an entry folder is a UUID.
 - Every write lands whole, so a syncer never picks up half a file.
-- A deletion is a move into `.lazuli-trash/`, so it travels like any other change, and can be taken back by hand from any device for thirty days.
+- A deletion is a move into `.lazuli-trash/`, so it travels like any other change, and can be restored from any device for thirty days.
 - An entry edited in two places comes back as a card offering both versions, whether the syncer left a second file beside it — Syncthing, Dropbox, OneDrive and iCloud all do, each with its own naming — or git left conflict markers inside it. Nothing is merged for you.
 
 Your name and picture travel with the project: they are copied into its `authors/` folder when you write in it. Nothing carries *who you are* between your own devices, so the first time a device opens a project whose authors it does not know, it asks **which of these is you** — choose yourself and that device writes under the same name and picture from then on. If two of your devices show as two people anyway, open Settings on one of them, with the project on screen, and choose **One of these authors is also me**. You can also be called something different in one project, the way you can on one Discord server: open Settings while that project is on screen.

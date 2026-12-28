@@ -263,7 +263,7 @@ function conflictChoice(entry: Entry, handlers: TimelineHandlers): HTMLElement {
     ),
     el("p", {
       class: "hint",
-      text: t("The one you do not keep stays in the project's .lazuli-trash folder for thirty days."),
+      text: t("The one you do not keep can be restored from Settings for thirty days."),
     }),
   );
 }
