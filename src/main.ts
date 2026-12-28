@@ -313,10 +313,7 @@ function projectRow(project: ListedProject, list: HTMLElement): HTMLElement {
           },
           {
             label: t("Change cover"),
-            // The picker works on the open project, so this goes into it;
-            // closing the picker comes back here, see `onModalDismissed`.
-            run: () =>
-              void goTo({ project: project.path, modal: { kind: "cover" } }),
+            run: () => void changeListedCover(project),
           },
           ...(PROJECTS_LIVE_ANYWHERE
             ? [
@@ -587,6 +584,31 @@ const editorContext: EditorContext = {
   },
 };
 
+/**
+ * The project whose cover is being changed from the launch screen, while the
+ * picker is up. Open in Rust, which is what the picker's commands act on, but
+ * never on screen: that is `state.project`.
+ */
+let covering: Project | null = null;
+
+const listedCoverContext: EditorContext = {
+  ...editorContext,
+  project: () => {
+    if (!covering) throw new Error("no cover is being changed");
+    return covering;
+  },
+  noteDeletion: (deleted) => {
+    editorContext.noteDeletion(deleted);
+    // For Ctrl+Z once the picker has closed, and until another project's undo
+    // stack has replaced this one's in Rust.
+    const asked = opensAsked;
+    launchUndo = () => {
+      if (asked === opensAsked) void undoInProject();
+      else toast(t("Nothing to undo."));
+    };
+  },
+};
+
 const viewerContext: ViewerContext = {
   project: () => {
     if (!state.project) throw new Error("no project is open");
@@ -610,6 +632,11 @@ interface UndoOffer {
  * every toast left is still offering exactly the undo it names.
  */
 const liveOffers: UndoOffer[] = [];
+
+/** Opening a project starts a new undo stack in Rust, so these offers are gone. */
+function dismissOffers(): void {
+  for (const offer of [...liveOffers]) offer.dismiss();
+}
 
 // --- actions ---------------------------------------------------------------
 
@@ -660,8 +687,7 @@ async function loadProject(path: string, quiet = false): Promise<boolean> {
     const project = await whileBusy(openProject(path));
     settled(about);
     if (asked !== opensAsked) return false;
-    // Opening starts a new undo stack in Rust, so what these offer is gone.
-    for (const offer of [...liveOffers]) offer.dismiss();
+    dismissOffers();
     adopt(project);
     render();
     void askWhoYouAre(project);
@@ -849,6 +875,27 @@ async function renameListed(project: ListedProject, name: string): Promise<void>
   // Even after a failure: the name can have been saved and the folder refused.
   await readProjects().catch(() => {});
   render();
+}
+
+/** Change a project's cover from its row, without leaving the launch screen. */
+async function changeListedCover(project: ListedProject): Promise<void> {
+  const asked = ++opensAsked;
+  const about = `open:${project.path}`;
+  try {
+    const opened = await whileBusy(openProject(project.path));
+    settled(about);
+    // Gone somewhere else in the meantime.
+    if (asked !== opensAsked || state.project || isModalOpen()) return;
+    dismissOffers();
+    covering = opened;
+    openCoverPicker(listedCoverContext, () => {
+      covering = null;
+    });
+  } catch (err) {
+    if (asked === opensAsked) {
+      toastError(t("Could not open that folder"), err, about);
+    }
+  }
 }
 
 /** Drop a project from the list, leaving the folder where it is. */
@@ -1277,15 +1324,14 @@ onModalDismissed(() => {
   // without doing the work of leaving — including putting the page back on the
   // entry the viewer ended on.
   const underneath = history[cursor - 1];
-  const sameProject = underneath?.project === here().project;
-  // The cover picker is also opened from Settings, and from a row of the launch
-  // screen, and closes back onto either.
-  const fromElsewhere =
-    here().modal?.kind === "cover" &&
-    (sameProject
-      ? underneath?.modal?.kind === "settings"
-      : underneath?.project === null && underneath.modal === null);
-  if ((sameProject && underneath?.modal === null) || fromElsewhere) {
+  // The cover picker is also opened from Settings, and closes back onto it.
+  const fromSettings =
+    here().modal?.kind === "cover" && underneath?.modal?.kind === "settings";
+  if (
+    underneath &&
+    underneath.project === here().project &&
+    (underneath.modal === null || fromSettings)
+  ) {
     stepTo(cursor - 1);
   } else {
     // Arrived here some other way; the place underneath is not on the stack.
@@ -1324,9 +1370,9 @@ async function addEntry(): Promise<void> {
 }
 
 async function runUndo(): Promise<void> {
-  // The Rust undo stack belongs to the open project, so on the launch screen
-  // the only thing to take back is a project delete or forget.
-  if (!state.project) {
+  // The Rust undo stack belongs to the open project, so the launch screen keeps
+  // the last thing done there itself.
+  if (!state.project && !covering) {
     const undo = launchUndo;
     launchUndo = null;
     if (undo) undo();
@@ -1368,8 +1414,15 @@ void listen<Project>("project-changed", (event) => {
   // Rust keeps a project open after the app has navigated out of it, so a
   // rescan of that folder still arrives while the launch screen is showing.
   // Nothing on this screen is about that project, and adopting it would put
-  // the project view back over the screen the user just left.
-  if (!state.project) return;
+  // the project view back over the screen the user just left. Unless its cover
+  // is being changed from there, which the picker and the row both show.
+  if (!state.project) {
+    if (covering?.root !== event.payload.root) return;
+    covering = event.payload;
+    render();
+    refreshCoverPicker(listedCoverContext);
+    return;
+  }
   const was = state.project.root;
   adopt(event.payload);
   // The same project at a different path is a rename, and nothing else: a
@@ -1391,10 +1444,10 @@ void listen<Project>("project-changed", (event) => {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   void readToday();
-  if (state.project) void rescanNow();
+  if (state.project || covering) void rescanNow();
   // The list too: a syncer may have brought a project, or Android's settings
   // may just have granted the folder they are in.
-  else render();
+  if (!state.project) render();
 });
 
 // Files dragged in from Explorer arrive here, not through the DOM drop event.
@@ -1402,7 +1455,7 @@ document.addEventListener("visibilitychange", () => {
 // pictures get there through the system picker instead.
 if (HAS_OS_FILE_DROP) {
   void getCurrentWebview().onDragDropEvent((event) => {
-    if (event.payload.type !== "drop" || !state.project) return;
+    if (event.payload.type !== "drop" || !(state.project || covering)) return;
     const paths = event.payload.paths;
     if (paths.length === 0) return;
     // Into the open entry if there is one, otherwise the cover.

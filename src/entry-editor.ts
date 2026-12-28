@@ -342,12 +342,18 @@ function moveToTrash(entry: Entry, context: EditorContext): void {
   });
 }
 
-export function openCoverPicker(context: EditorContext): void {
+export function openCoverPicker(
+  context: EditorContext,
+  onClosed?: () => void,
+): void {
   openModal({
     title: t("Cover image"),
     body: coverBody(context),
-    // Same as the entry editor: the preview goes off the page with the dialog.
-    onClose: stopCamera,
+    onClose: () => {
+      // Same as the entry editor: the preview goes off the page with the dialog.
+      stopCamera();
+      onClosed?.();
+    },
   });
 }
 
