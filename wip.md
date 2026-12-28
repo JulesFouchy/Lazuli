@@ -7,6 +7,8 @@
 - quick button to swithcch betwn light and dark theme
 - should always have the inital entry "Project started" on day 1 so we can see the gap between day 1 and first entry (or not, usually first entry is project creation, i only have the problme with projects i started before Lazuli) Or maybe a project should not have a start date, the first entry IS the start of the project, ,remove the "stared on xxx" sentence on the banner. And then also remove the entries count, and we don't have the readability problem anymore, no more small text on banner
 
+shortcut for bold, italic etc
+
 pouvoir recadrer une photo / choisir le mod de fit genre stretch, fit avec en background la photo blurée 
 
 - copy/cut/paste entries
