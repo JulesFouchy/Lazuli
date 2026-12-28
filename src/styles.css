@@ -1970,6 +1970,8 @@ body.dragging * {
   touch-action: pan-y;
   animation: toast-in 160ms ease-out;
   max-width: 520px;
+  /* A folder path has nowhere to break. */
+  overflow-wrap: anywhere;
 }
 
 .toast--error {
@@ -2200,7 +2202,6 @@ body.dragging * {
   .toast__message {
     flex: 1;
     min-width: 0;
-    overflow-wrap: anywhere;
   }
 
   .viewer {

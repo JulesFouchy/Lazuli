@@ -26,6 +26,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - Fewer words on screen: the reminders of Markdown's syntax, the instructions under the images and their count are gone, and the projects list shows names without their folders.
 - The New project form no longer tells you to give a name, or which folder it is about to create. It speaks up only when something is in the way.
 - On a phone, the menu a long press opens is aligned to the left, and New project sits in the middle of the screen.
+- A long folder path in an error message no longer runs out of its box.
 - **Swipe a message away on a phone**, to the left or to the right, rather than waiting for it to go. Let go before it has moved far and it slides back.
 - **Cut, copy and paste entries**, by right-clicking a card, or with a long press on a phone. Paste is there on a card and anywhere around them, in the same project to duplicate an entry or in another one to bring it there. It keeps its date, its note, all its pictures and who wrote it, and Undo takes the paste back.
 - **Copy a picture from one entry to another, or to a cover**: Copy is on its menu under Image and among the covers, and Paste is on the menu there too. Ctrl+V works as well.
