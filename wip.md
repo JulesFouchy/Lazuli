@@ -1,34 +1,29 @@
 ## Triage
 - when deleting an entry or image, the text should just say "delete"
-- we should also be able to use video instead of an image for an entry, and would call if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
-- callendar view, with the image as the background of the calendar square
 - drag to reorder entries within a single day
-
-- quick button to swithcch betwn light and dark theme
-- should always have the inital entry "Project started" on day 1 so we can see the gap between day 1 and first entry (or not, usually first entry is project creation, i only have the problme with projects i started before Lazuli) Or maybe a project should not have a start date, the first entry IS the start of the project, ,remove the "stared on xxx" sentence on the banner. And then also remove the entries count, and we don't have the readability problem anymore, no more small text on banner
-
-shortcut for bold, italic etc
-
-pouvoir recadrer une photo / choisir le mode de fit genre stretch, fit avec en background la photo blurée 
-
-- copy/cut/paste entries
-
-make the UI juicy
-
+- Maybe a project should not have a start date, the first entry IS the start of the project, remove the "stared on xxx" sentence on the banner. And then also remove the entries count, and we don't have the readability problem anymore, no more small text on banner
+- shortcut for bold, italic etc
 - there shouldn't be two modes based on if you have one or several tabs, alwyas ame multi tab style, and + button should be aligned in Y
 - Double click on tab name to rename it
 
+- ctrl + scroll to zoom in/out when in project page to better see the whole timeline (and a popup you can click to reset zoom to normal) Maybe it just scales down the image, and when too small we switch to the mode where there is the small square image to the left, and the sentence to the right, which is a nice view mode in and of itself
 
-tagline ideas : "tell your story/journey through pictures"? "Let pictures tell your journey"? "Pictures that tell your journey". "Hop là hop là, avec Lapis on se motive à avancer sur ses projets !" => c'est bien, le pitch de Lapis c'est que tu te motive à avancer et tu vois ton progrès. "Keep motivation to work on your projects, one day at a time"
+- we should see the current date at the top
 
-we should see the current date at the top
+- we should also be able to use video instead of an image for an entry, and would call if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
 
-ctrl + scroll to zoom in/out when in project page to better see the whole timeline (and a popup you canc click to reset zoom to normal) Maybe it just scales down the image, and when too small we switch to the mode where there is the small square image to the left, and the sentence to the right, which is a nice view mode in and of itself
+- callendar view, with the image as the background of the calendar square
+
+- pouvoir recadrer une photo / choisir le mode de fit genre stretch, fit avec en background la photo blurée 
+
+- copy/cut/paste entries
+
+- make the UI juicy
+
+- tagline ideas : "tell your story/journey through pictures"? "Let pictures tell your journey"? "Pictures that tell your journey". "Hop là hop là, avec Lapis on se motive à avancer sur ses projets !" => c'est bien, le pitch de Lapis c'est que tu te motive à avancer et tu vois ton progrès. "Keep motivation to work on your projects, one day at a time"
 
 - release version 1.0
 - setup store to sell for 1€
-
-add to global claude to always use american english spelling
 
 error popups like "Not connected to a google account" should auto-disappear when the error gets resolved eg i connect my google account
 
