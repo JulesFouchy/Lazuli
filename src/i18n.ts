@@ -234,7 +234,7 @@ const FRENCH = {
   Settings: "Paramètres",
   Language: "Langue",
   Theme: "Thème",
-  System: "Système",
+  Auto: "Auto",
   Light: "Clair",
   Dark: "Sombre",
   Background: "Fond",

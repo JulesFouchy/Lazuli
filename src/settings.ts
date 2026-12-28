@@ -27,14 +27,14 @@ import {
 import { el } from "./ui";
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
-  { value: "system", label: t("System") },
+  { value: "system", label: t("Auto") },
   { value: "light", label: t("Light") },
   { value: "dark", label: t("Dark") },
 ];
 
 /** Each language under its own name, so it can be found by who reads it. */
 const LANGUAGES: { value: LanguageChoice; label: string }[] = [
-  { value: "system", label: t("System") },
+  { value: "system", label: t("Auto") },
   { value: "en", label: "English" },
   { value: "fr", label: "Français" },
 ];
