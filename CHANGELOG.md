@@ -28,7 +28,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - "Add project…" is now "Import project". It does the same thing: the project appears in the list and its folder stays where it is.
 - **The timeline always runs newest first.** The button that reversed it is gone.
 - An entry with no note no longer says so: a picture alone is an entry.
-- Appearance is now Settings. It and Trash are icons in the toolbar.
+- Appearance is now Settings. It and Trash are icons at the right edge of the page.
 - **Zoom as far as you like in the viewer**, with Ctrl and the wheel or a pinch on a trackpad. A click still zooms in and out as before.
 - Right-click menus say what each choice does under its name, rather than in a tooltip.
 

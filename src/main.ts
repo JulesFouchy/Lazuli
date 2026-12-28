@@ -377,7 +377,12 @@ function relocate(path: string, index: number): void {
 }
 
 function projectView(project: Project): HTMLElement {
-  return el("div", {}, banner(project), timelineSection(project));
+  return el(
+    "div",
+    { class: "project" },
+    banner(project),
+    timelineSection(project),
+  );
 }
 
 function banner(project: Project): HTMLElement {
@@ -469,7 +474,6 @@ function timelineSection(project: Project): HTMLElement {
     el(
       "div",
       { class: "timeline__toolbar" },
-      el("span", { class: "timeline__spacer" }),
       iconButton("settings", t("Settings"), () =>
         openHere({ kind: "settings" }),
       ),
