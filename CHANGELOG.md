@@ -19,6 +19,8 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - **A long timeline of real photographs scrolls properly.** Cards and the image picker were decoding full-resolution pictures to draw them at a fraction of the size. Lazuli now keeps a small copy of each picture beside the project, in `.lazuli-thumbs/`, and shows that instead — about a tenth of the bytes on a real project. They are built in the background the first time you open a project and as each new picture is added, and a card falls back to the full-size picture until its copy is there. The viewer and the entry editor still show the original, because that is the one you opened them to look at.
 - **Lazuli speaks French.** It follows the language of your system, and Settings has a choice between the two.
 - Appearance is now Settings. It and Trash are icons in the toolbar, and the order button just says Newest or Oldest.
+- **Zoom as far as you like in the viewer**, with Ctrl and the wheel or a pinch on a trackpad. A click still zooms in and out as before.
+- Right-click menus say what each choice does under its name, rather than in a tooltip.
 
 ## 0.4.0 — 2026-09-22
 

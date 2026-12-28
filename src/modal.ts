@@ -1,5 +1,6 @@
 // A single-instance modal host.
 
+import { t } from "./i18n";
 import { el } from "./ui";
 
 let current: { overlay: HTMLElement; onClose?: () => void } | null = null;
@@ -94,17 +95,18 @@ export function openModal(options: ModalOptions): void {
         role: "dialog",
         "aria-modal": "true",
       },
-      // A header is a title and nothing else. There is no Close button on any
-      // dialog: Escape, the mouse's Back button and a click on the backdrop
-      // all dismiss, and a button repeating that only took up the corner.
+      // The close button is for a touch screen, and the stylesheet hides it
+      // anywhere else: with a mouse and a keyboard, Escape, the Back button and
+      // a click on the backdrop all dismiss, and it only took up the corner.
       options.title === null
-        ? null
+        ? el("div", { class: "modal__bar" }, closeButton())
         : el(
             "header",
             { class: "modal__head" },
             typeof options.title === "string"
               ? el("h2", { class: "modal__title", text: options.title })
               : options.title,
+            closeButton(),
           ),
       el("div", { class: "modal__body" }, options.body),
       options.foot ?? null,
@@ -115,6 +117,14 @@ export function openModal(options: ModalOptions): void {
   current = { overlay, onClose: options.onClose };
   lockPageScroll();
 }
+
+const closeButton = (): HTMLElement =>
+  el("button", {
+    class: "modal__close",
+    text: "✕",
+    "aria-label": t("Close"),
+    onclick: () => closeModal(),
+  });
 
 export function closeModal(options: { replacing?: boolean } = {}): void {
   if (!current) return;

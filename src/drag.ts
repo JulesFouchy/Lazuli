@@ -1,11 +1,17 @@
 // Dragging a row to somewhere else.
 //
+// Under a finger a drag begins with a hold, because a finger that simply moves
+// is scrolling. The hold is the same one that opens the row's menu: let go and
+// the menu stays, move and it gives way to the drag.
+//
 // Built on pointer events rather than HTML5 drag-and-drop. The window already
 // listens for files being dropped onto it — that is how images are added — and
 // on Windows the WebView2 host takes the OS drag over, so a `dragstart` inside
 // the page competes with it. Pointer events are also the only way to get a
 // pointer *capture*, which is what keeps a drag alive when the pointer leaves
 // the row it started on.
+
+import { closeContextMenu } from "./context-menu";
 
 /** Somewhere a row can be dropped that is not a place in its own list. */
 export interface DropZone {
@@ -40,6 +46,9 @@ export interface DragOptions {
  */
 const THRESHOLD = 5;
 
+/** The same for a finger, which is never quite still. */
+const TOUCH_THRESHOLD = 10;
+
 /** The ghost over a drop target: how far below the pointer, and how small. */
 const CHIP_OFFSET = 14;
 const CHIP_SCALE = 0.4;
@@ -52,8 +61,8 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
   // The left button only: a right-click is for the context menu, and the
   // middle one for nothing here.
   if (event.button !== 0) return;
-  // A finger moving over the list is scrolling it.
-  if (event.pointerType === "touch") return;
+  const touch = event.pointerType === "touch";
+  const threshold = touch ? TOUCH_THRESHOLD : THRESHOLD;
 
   const { node } = options;
   const parent = node.parentElement;
@@ -69,6 +78,8 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
   let zone: DropZone | null = null;
   let scrolling = 0;
   let dragging = false;
+  /** Allowed to become a drag: a finger has to have been held first. */
+  let ready = !touch;
   /** The last horizontal position, which an autoscroll re-places the row at. */
   let lastX = startX;
 
@@ -172,11 +183,16 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
     if (move.pointerId !== pointer) return;
     if (!dragging) {
       if (
-        Math.abs(move.clientX - startX) < THRESHOLD &&
-        Math.abs(move.clientY - startY) < THRESHOLD
+        Math.abs(move.clientX - startX) < threshold &&
+        Math.abs(move.clientY - startY) < threshold
       ) {
         return;
       }
+      if (!ready) {
+        finish(false);
+        return;
+      }
+      closeContextMenu();
       // Repainted out of the page between the press and the move — a tab
       // name committed by the same press, say. There is nothing left to drag,
       // and a capture on a detached node throws.
@@ -197,6 +213,8 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
     window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("contextmenu", onHold, true);
+    window.removeEventListener("touchmove", onTouchMove);
     cancelAnimationFrame(scrolling);
     if (!dragging) return;
 
@@ -241,6 +259,20 @@ export function beginDrag(event: PointerEvent, options: DragOptions): void {
     finish(false);
   };
 
+  // What the browser reports a long press as.
+  const onHold = (): void => {
+    ready = true;
+  };
+  // Once held, the finger is the drag's: without this the page would scroll
+  // under it, and cancel the pointer.
+  const onTouchMove = (move: TouchEvent): void => {
+    if (ready) move.preventDefault();
+  };
+
+  if (touch) {
+    window.addEventListener("contextmenu", onHold, true);
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+  }
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);

@@ -3,8 +3,9 @@
 // A card crops its picture to keep several entries on the page at once; this is
 // the one place the picture is shown whole, and the one place it can be looked
 // into. The arrows and the wheel walk the timeline without leaving the viewer,
-// so a project can be read straight through; sideways is left alone, and is
-// the app's back and forward in here as much as anywhere else.
+// so a project can be read straight through; a sideways wheel is left alone,
+// and is the app's back and forward in here as much as anywhere else. On a
+// touch screen, where there is neither, a sideways swipe walks it instead.
 
 import type { Entry, Project } from "./api";
 import { assetUrl } from "./api";
@@ -17,6 +18,15 @@ import { el } from "./ui";
 
 /** How far a click into the picture magnifies it. */
 const ZOOM = 2.5;
+
+/** How far a pinch or Ctrl and the wheel can. */
+const MAX_ZOOM = 8;
+
+/** How far a finger goes sideways before letting go turns the page. */
+const SWIPE = 60;
+
+/** Two taps this close together, in milliseconds, are a double tap. */
+const DOUBLE_TAP = 300;
 
 /** Wheel delta to accumulate before stepping to the next entry. */
 const WHEEL_STEP = 60;
@@ -51,10 +61,12 @@ interface OpenViewer {
   image: HTMLImageElement | null;
   /** What the stage was last drawn from, so a rescan only rebuilds a changed picture. */
   shown: string;
-  /** Magnified, and therefore pannable. */
-  zoomed: boolean;
+  /** How magnified the picture is. Past 1 it can be panned. */
+  scale: number;
   panX: number;
   panY: number;
+  /** How far a swipe to the next entry has carried the picture so far. */
+  swipe: number;
 }
 
 let viewer: OpenViewer | null = null;
@@ -88,9 +100,10 @@ export function openLightbox(id: string, context: ViewerContext): void {
     caption,
     image: null,
     shown: "",
-    zoomed: false,
+    scale: 1,
     panX: 0,
     panY: 0,
+    swipe: 0,
   };
   draw({ reset: true });
 }
@@ -134,15 +147,13 @@ function draw(options: { reset?: boolean } = {}): void {
   const entry = context.entry(viewer.id);
 
   if (options.reset) {
-    viewer.zoomed = false;
-    viewer.panX = 0;
-    viewer.panY = 0;
+    viewer.scale = 1;
   }
 
   if (!entry) {
     viewer.image = null;
     viewer.shown = "gone";
-    viewer.zoomed = false;
+    viewer.scale = 1;
     stage.replaceChildren(
       el("p", { class: "empty", text: t("This entry is gone.") }),
     );
@@ -222,7 +233,7 @@ function drawCaption(entry: Entry): void {
 // stage beside it.
 //
 // Magnifying is a transform on the element, so it leaves that rectangle alone —
-// every measurement here is of the unmagnified picture, and `ZOOM` is applied
+// every measurement here is of the unmagnified picture, and `scale` is applied
 // to it where it matters.
 
 /** Where the picture actually is: its size within the stage, and the stage's. */
@@ -249,13 +260,13 @@ function geometry(): {
 function clampPan(): void {
   if (!viewer) return;
   const geo = geometry();
-  if (!geo || !viewer.zoomed) {
+  if (!geo || viewer.scale === 1) {
     viewer.panX = 0;
     viewer.panY = 0;
     return;
   }
-  const limitX = Math.max(0, (geo.width * ZOOM - geo.stage.width) / 2);
-  const limitY = Math.max(0, (geo.height * ZOOM - geo.stage.height) / 2);
+  const limitX = Math.max(0, (geo.width * viewer.scale - geo.stage.width) / 2);
+  const limitY = Math.max(0, (geo.height * viewer.scale - geo.stage.height) / 2);
   viewer.panX = Math.max(-limitX, Math.min(limitX, viewer.panX));
   viewer.panY = Math.max(-limitY, Math.min(limitY, viewer.panY));
 }
@@ -280,13 +291,11 @@ function applyTransform(): void {
   if (!viewer) return;
   sizeToPicture();
   clampPan();
-  const { image, body, zoomed, panX, panY } = viewer;
+  const { image, body, scale, panX, panY, swipe } = viewer;
   if (image) {
-    image.style.transform = zoomed
-      ? `translate(${panX}px, ${panY}px) scale(${ZOOM})`
-      : "";
+    image.style.transform = `translate(${panX + swipe}px, ${panY}px) scale(${scale})`;
   }
-  body.classList.toggle("viewer--zoomed", zoomed);
+  body.classList.toggle("viewer--zoomed", scale > 1);
 }
 
 /** Whether a point in the window is on the picture rather than beside it. */
@@ -303,17 +312,19 @@ function onPicture(clientX: number, clientY: number): boolean {
   // Magnified, the picture covers the stage in at least one direction and the
   // bars are gone; treat the whole stage as picture rather than doing the
   // arithmetic twice.
-  if (viewer.zoomed) return true;
+  if (viewer.scale > 1) return true;
   const dx = Math.abs(clientX - (geo.stage.left + geo.stage.width / 2));
   const dy = Math.abs(clientY - (geo.stage.top + geo.stage.height / 2));
   return dx <= geo.width / 2 && dy <= geo.height / 2;
 }
 
 /**
- * Clicking and dragging in the viewer.
+ * Clicking, dragging, swiping and pinching in the viewer.
  *
  * A click on the picture magnifies it around the point clicked, and a click
- * anywhere while it is magnified puts it back. A click beside a picture that
+ * anywhere while it is magnified puts it back. A finger has to tap twice for
+ * either, which is what every phone gallery asks and what keeps a stray touch
+ * from throwing the picture about. A click beside a picture that
  * does not fill the stage — on the bare stage or in the margin — dismisses,
  * which is what a click there would do over any other dialog. The caption is
  * exempt from all three: its date is a toggle with a click of its own, and a
@@ -344,6 +355,12 @@ let dragging = false;
 let lastX = 0;
 let lastY = 0;
 let travelled = 0;
+/** Every finger, or the mouse, that is down, and where it is. */
+const down = new Map<number, { x: number; y: number }>();
+/** There have been two of them since the first came down: not a tap or a swipe. */
+let pinched = false;
+/** When and where a finger last tapped the picture. */
+let lastTap = { at: 0, x: 0, y: 0 };
 /** The press landed on the caption, whose date has a click of its own. */
 let pressedCaption = false;
 /** The press turned out to be a drag, so the click it ends with means nothing. */
@@ -351,6 +368,21 @@ let swallowClick = false;
 
 function endDrag(): void {
   dragging = false;
+  down.clear();
+  if (viewer?.swipe) {
+    viewer.swipe = 0;
+    applyTransform();
+  }
+}
+
+/** The middle of two fingers, and how far apart they are. */
+function pinch(): { x: number; y: number; apart: number } {
+  const [a, b] = [...down.values()];
+  return {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    apart: Math.hypot(a.x - b.x, a.y - b.y),
+  };
 }
 
 function bindPointer(body: HTMLElement): void {
@@ -360,6 +392,14 @@ function bindPointer(body: HTMLElement): void {
   // stray to; outside the window is the backstops' job.
   body.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || !viewer) return;
+    down.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (down.size > 1) {
+      pinched = true;
+      viewer.swipe = 0;
+      applyTransform();
+      return;
+    }
+    pinched = false;
     dragging = true;
     swallowClick = false;
     travelled = 0;
@@ -374,12 +414,30 @@ function bindPointer(body: HTMLElement): void {
       endDrag();
       return;
     }
+    if (!down.has(event.pointerId)) return;
+    if (down.size > 1) {
+      const before = pinch();
+      down.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const now = pinch();
+      viewer.panX += now.x - before.x;
+      viewer.panY += now.y - before.y;
+      zoomTo(viewer.scale * (now.apart / before.apart), now.x, now.y);
+      // Whichever finger is left at the end carries on from where it is.
+      lastX = event.clientX;
+      lastY = event.clientY;
+      return;
+    }
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
     lastX = event.clientX;
     lastY = event.clientY;
     travelled += Math.abs(dx) + Math.abs(dy);
-    if (!viewer.zoomed) return;
+    if (viewer.scale === 1) {
+      if (event.pointerType !== "touch" || pinched) return;
+      viewer.swipe += dx;
+      applyTransform();
+      return;
+    }
     viewer.panX += dx;
     viewer.panY += dy;
     applyTransform();
@@ -387,22 +445,40 @@ function bindPointer(body: HTMLElement): void {
 
   body.addEventListener("pointerup", (event) => {
     if (!dragging || !viewer) return;
-    const wasDrag = travelled > DRAG_SLOP;
+    down.delete(event.pointerId);
+    if (down.size > 0) {
+      // One finger of a pinch is still down, and may go on to pan.
+      const [left] = down.values();
+      lastX = left.x;
+      lastY = left.y;
+      return;
+    }
+    const touch = event.pointerType === "touch";
+    const wasDrag = pinched || travelled > (touch ? SWIPE / 6 : DRAG_SLOP);
+    const { swipe } = viewer;
     endDrag();
     // A drag that happened to end where it started is still a drag.
     swallowClick = wasDrag;
-    if (wasDrag || pressedCaption) return;
-
-    if (viewer.zoomed) {
-      viewer.zoomed = false;
-      applyTransform();
+    if (Math.abs(swipe) > SWIPE) {
+      // Pulled to the left is the next one along, as a page is turned.
+      step(swipe < 0 ? 1 : -1);
       return;
     }
-    if (!onPicture(event.clientX, event.clientY)) {
+    if (wasDrag || pressedCaption) return;
+
+    const { clientX: x, clientY: y } = event;
+    if (!onPicture(x, y)) {
       closeModal();
       return;
     }
-    zoomAt(event.clientX, event.clientY);
+    if (touch) {
+      const again =
+        event.timeStamp - lastTap.at < DOUBLE_TAP &&
+        Math.hypot(x - lastTap.x, y - lastTap.y) < 40;
+      lastTap = { at: again ? 0 : event.timeStamp, x, y };
+      if (!again) return;
+    }
+    zoomTo(viewer.scale > 1 ? 1 : ZOOM, x, y);
   });
 
   // Before the click reaches whatever the drag ended on: the date toggle, if
@@ -428,7 +504,10 @@ function bindPointer(body: HTMLElement): void {
 
 // The release that ends a drag may happen where the viewer never sees it —
 // outside the window, or with the window losing focus underneath it.
-window.addEventListener("pointerup", endDrag);
+window.addEventListener("pointerup", (event) => {
+  down.delete(event.pointerId);
+  if (down.size === 0) endDrag();
+});
 window.addEventListener("blur", endDrag);
 
 // A stage of a different size is a picture of a different size, and the pan it
@@ -439,16 +518,19 @@ window.addEventListener("resize", () => {
 });
 
 /** Magnify about a point, so whatever was under the cursor stays under it. */
-function zoomAt(clientX: number, clientY: number): void {
+function zoomTo(scale: number, clientX: number, clientY: number): void {
   const geo = geometry();
   if (!viewer || !geo) return;
-  const fromCentreX = clientX - (geo.stage.left + geo.stage.width / 2);
-  const fromCentreY = clientY - (geo.stage.top + geo.stage.height / 2);
-  viewer.zoomed = true;
-  // The transform scales about the centre, so a point `d` from it lands at
-  // `ZOOM * d`; this is the translation that undoes that for the point clicked.
-  viewer.panX = fromCentreX * (1 - ZOOM);
-  viewer.panY = fromCentreY * (1 - ZOOM);
+  const x = clientX - (geo.stage.left + geo.stage.width / 2);
+  const y = clientY - (geo.stage.top + geo.stage.height / 2);
+  const next = Math.max(1, Math.min(MAX_ZOOM, scale));
+  // The transform scales about the centre and then pans, so what is now under
+  // the point was `(x - pan) / scale` from the centre of the picture, and this
+  // is the pan that keeps it there.
+  const by = next / viewer.scale;
+  viewer.panX = x - (x - viewer.panX) * by;
+  viewer.panY = y - (y - viewer.panY) * by;
+  viewer.scale = next;
   applyTransform();
 }
 
@@ -467,6 +549,16 @@ window.addEventListener(
   "wheel",
   (event) => {
     if (!viewer) return;
+    // With Ctrl it magnifies, and a trackpad's pinch arrives as the same thing.
+    if (event.ctrlKey) {
+      event.preventDefault();
+      zoomTo(
+        viewer.scale * Math.exp(-event.deltaY / 200),
+        event.clientX,
+        event.clientY,
+      );
+      return;
+    }
     // Sideways is the app's back and forward, in here as much as anywhere
     // else, so it is left for the shell to read — untouched, default and all,
     // which is how the shell knows the viewer has not claimed it.

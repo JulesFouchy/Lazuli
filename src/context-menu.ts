@@ -1,9 +1,12 @@
-// A single-instance right-click menu.
+// A single-instance right-click menu, which a long press opens too. Under a
+// mouse it is a small menu beside the pointer; under a finger, which would be
+// covering that, it is a sheet at the bottom of the screen.
 //
 // Built in the page rather than as a native OS menu: it needs no capability,
 // it styles like the rest of the app, and it can be driven in a test the same
 // way a user drives it.
 
+import { coarsePointer } from "./platform";
 import { el } from "./ui";
 
 export interface MenuItem {
@@ -12,7 +15,7 @@ export interface MenuItem {
   /** Styled as a destructive action. */
   danger?: boolean;
   /**
-   * What the item does, shown on hover.
+   * What the item does, in a line under its label.
    *
    * For an item whose label cannot say the whole of it — a delete that moves
    * things elsewhere rather than losing them, say.
@@ -34,20 +37,45 @@ export function openContextMenu(event: MouseEvent, items: MenuItem[]): void {
     "div",
     { class: "menu", role: "menu" },
     ...items.map((item) =>
-      el("button", {
-        class: item.danger ? "menu__item menu__item--danger" : "menu__item",
-        role: "menuitem",
-        title: item.hint ?? null,
-        text: item.label,
-        onclick: () => {
-          // Close first: the action may open a dialog, and a menu left hanging
-          // over it would be the top thing on screen.
-          closeContextMenu();
-          item.run();
+      el(
+        "button",
+        {
+          class: item.danger ? "menu__item menu__item--danger" : "menu__item",
+          role: "menuitem",
+          onclick: () => {
+            // Close first: the action may open a dialog, and a menu left
+            // hanging over it would be the top thing on screen.
+            closeContextMenu();
+            item.run();
+          },
         },
-      }),
+        item.label,
+        item.hint ? el("span", { class: "menu__hint", text: item.hint }) : null,
+      ),
     ),
   );
+
+  if (coarsePointer()) {
+    // Only a press that began on the dimmed page dismisses: the finger that
+    // opened this is still down, and lifting it is not an answer.
+    let pressed = false;
+    const sheet = el(
+      "div",
+      {
+        class: "menu-sheet",
+        onpointerdown: (press: Event) => {
+          pressed = press.target === sheet;
+        },
+        onclick: (click: Event) => {
+          if (pressed && click.target === sheet) closeContextMenu();
+        },
+      },
+      menu,
+    );
+    document.body.append(sheet);
+    current = sheet;
+    return;
+  }
 
   // Off-screen first, so it can be measured before it is seen.
   menu.style.left = "-9999px";

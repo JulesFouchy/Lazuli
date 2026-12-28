@@ -1414,6 +1414,12 @@ body.dragging * {
   border-bottom: 1px solid var(--line);
 }
 
+/* Shown on a touch screen only; see the end of this file. */
+.modal__close,
+.modal__bar {
+  display: none;
+}
+
 .modal__title {
   margin: 0;
   font-size: 16px;
@@ -1497,6 +1503,8 @@ body.dragging * {
      the selection. The note's text is not selectable here either, which is the
      price; it can be copied from the editor. */
   user-select: none;
+  /* Every finger on the picture is the viewer's to read. */
+  touch-action: none;
 }
 
 /* Magnified, the whole viewer is a handle on the picture: the drag that shows
@@ -1769,6 +1777,10 @@ body.dragging * {
 
 /* The camera lives inside the picker, so it needs its own air: the zone itself
    stacks its children with no gap. */
+.picker__sources {
+  flex-wrap: wrap;
+}
+
 .camera__open,
 .picker__sources {
   margin: 10px 0;
@@ -1891,8 +1903,43 @@ body.dragging * {
   white-space: nowrap;
 }
 
+.menu__hint {
+  display: block;
+  max-width: 280px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  white-space: normal;
+}
+
 .menu__item:hover {
   background: var(--accent-soft);
+}
+
+/* Under a finger: across the foot of the screen, with the page dimmed. */
+.menu-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  background: var(--overlay);
+}
+
+.menu-sheet .menu {
+  position: static;
+  width: 100%;
+  padding: 8px 8px 16px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.menu-sheet .menu__item {
+  padding: 14px 16px;
+}
+
+.menu-sheet .menu__hint {
+  max-width: none;
+  font-size: 14px;
 }
 
 .menu__item--danger:hover {
@@ -2026,6 +2073,71 @@ body.dragging * {
     text-underline-offset: 2px;
   }
 
+  /* There is no Escape, and the viewer has no backdrop to tap. Kept in reach
+     while the dialog scrolls. */
+  .modal__head,
+  .modal__bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-raised);
+  }
+
+  .modal__head {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    padding-right: 8px;
+  }
+
+  .modal__bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 4px 8px 0;
+    margin-bottom: -12px;
+  }
+
+  .modal__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-left: auto;
+    border-radius: 50%;
+    color: var(--text-dim);
+  }
+
+  .modal--viewer {
+    position: relative;
+  }
+
+  .modal--viewer .modal__bar {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .modal--viewer .modal__close {
+    background: rgb(0 0 0 / 0.55);
+    color: #fff;
+  }
+
+  /* A long press is for the menu: not for selecting a word, nor for lifting the
+     picture out of the page. */
+  .card,
+  .recent__row,
+  .tab,
+  .thumb {
+    user-select: none;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+
   /* What says the picture can be changed. */
   .profile__change {
     opacity: 1;
@@ -2114,6 +2226,34 @@ body.dragging * {
   .overlay:has(.modal--viewer) .modal {
     max-height: none;
     border-radius: 0;
+  }
+
+  .viewer {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  /* One above the other: side by side the note is left a few words wide. */
+  .viewer__caption {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .viewer__date {
+    border-bottom: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: 0;
+  }
+
+  .viewer__note {
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    /* A long note scrolls rather than pushing the picture off the screen. */
+    display: block;
+    max-height: 30dvh;
+    overflow-y: auto;
+    touch-action: pan-y;
   }
 
   .camera__view {

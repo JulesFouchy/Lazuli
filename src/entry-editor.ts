@@ -19,6 +19,7 @@ import {
 } from "./md-input";
 import { closeModal, openModal, replaceModalBody } from "./modal";
 import { entryKey, markDeleting, unmarkDeleting } from "./pending";
+import { coarsePointer } from "./platform";
 import { el, focusWhenActive, toast, toastError } from "./ui";
 
 /** How long to wait after the last keystroke before writing to disk. */
@@ -85,8 +86,9 @@ export function openEntryEditor(id: string, context: EditorContext): void {
   });
   // After `openModal`, which dismisses whatever was there and so clears this.
   editor = built.fields;
-  // Straight into the note: writing it is the reason the editor is open.
-  focusWhenActive(built.fields.note.node);
+  // Straight into the note: writing it is the reason the editor is open. Not on
+  // a touch screen, where it brings a keyboard up over the rest of the entry.
+  if (!coarsePointer()) focusWhenActive(built.fields.note.node);
 }
 
 /**
