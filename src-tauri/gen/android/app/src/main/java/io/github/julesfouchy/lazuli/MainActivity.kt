@@ -28,6 +28,8 @@ class MainActivity : TauriActivity() {
 
   /** Called before the page is loaded, which is what makes the object visible to it. */
   override fun onWebViewCreate(webView: WebView) {
+    // Android stretches the whole page at the end of a scroll, pictures included.
+    webView.overScrollMode = View.OVER_SCROLL_NEVER
     webView.addJavascriptInterface(StorageAccess(this), "LazuliStorage")
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {

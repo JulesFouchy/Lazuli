@@ -397,6 +397,8 @@ input {
 #app {
   height: 100%;
   overflow-y: auto;
+  /* No bounce or stretch at either end. */
+  overscroll-behavior: none;
 }
 
 /* --- generic controls ---------------------------------------------------- */
