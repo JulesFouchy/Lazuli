@@ -78,6 +78,7 @@ const FRENCH = {
   "Could not forget {name}": "Impossible d’oublier {name}",
   "Deleted": "Supprimé",
   "Pasted": "Collé",
+  "Moved": "Déplacé",
   "Forgot {name}": "« {name} » oublié",
 
   // Asking for the phone's storage

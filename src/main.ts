@@ -565,7 +565,7 @@ async function pasteHere(): Promise<void> {
   try {
     const id = await whileBusy(pasteEntry(held.root, held.id, held.cut));
     if (asked !== opensAsked) return;
-    offerProjectUndo(t("Pasted"), Promise.resolve(true));
+    offerProjectUndo(held.cut ? t("Moved") : t("Pasted"), Promise.resolve(true));
     pasted = id;
     showPasted();
   } catch (err) {
@@ -586,7 +586,14 @@ function showPasted(): void {
   const card = root.querySelector(`[data-entry="${CSS.escape(pasted)}"]`);
   if (!card) return;
   pasted = null;
-  card.scrollIntoView({ block: "nearest" });
+  const centre = () => card.scrollIntoView({ block: "center" });
+  centre();
+  // Its picture takes no room until it has loaded, and then pushes the card's
+  // middle down.
+  const image = card.querySelector("img.card__image");
+  if (image instanceof HTMLImageElement && !image.complete) {
+    image.addEventListener("load", centre, { once: true });
+  }
 }
 
 // The page around the cards. On the document, because a short project does not
