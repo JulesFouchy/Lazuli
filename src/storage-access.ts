@@ -36,7 +36,7 @@ export function storageRequest(onGranted: () => void): HTMLElement {
     }),
     el("button", {
       class: "button button--primary",
-      text: t("Allow access…"),
+      text: t("Allow access"),
       onclick: () => (storageGranted() ? onGranted() : bridge?.request()),
     }),
   );

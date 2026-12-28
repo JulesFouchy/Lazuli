@@ -50,7 +50,7 @@ export function renderImagePicker(options: PickerOptions): HTMLElement {
 
     const takePhoto = el("button", {
       class: "button camera__open",
-      text: t("Take a photo…"),
+      text: t("Take a photo"),
       onclick: () =>
         void openCamera(zone, {
           entryId: options.entryId,
@@ -93,12 +93,12 @@ function systemPictures(options: PickerOptions): HTMLElement {
     { class: "row picker__sources" },
     el("button", {
       class: "button",
-      text: t("Take a photo…"),
+      text: t("Take a photo"),
       onclick: () => askForPictures(options, { capture: "environment" }),
     }),
     el("button", {
       class: "button",
-      text: t("Choose from gallery…"),
+      text: t("Choose from gallery"),
       onclick: () => askForPictures(options, { multiple: "" }),
     }),
   );

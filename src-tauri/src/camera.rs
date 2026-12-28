@@ -6,7 +6,7 @@
 //! for ever — no preview, no error, nothing to report.
 //!
 //! Lazuli answers it here, and answers yes. The only thing that ever asks is
-//! the button in the image picker that says "Take a photo…", so the user has
+//! the button in the image picker that says "Take a photo", so the user has
 //! already said what this would be a second prompt about; and there is no
 //! remote content in the window that could ask on its own.
 //!

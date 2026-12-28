@@ -79,7 +79,7 @@ const FRENCH = {
     "Lazuli garde chaque projet dans un simple dossier de Documents/Lazuli, que vous pouvez parcourir, sauvegarder ou synchroniser avec votre ordinateur.",
   "Android asks for “All files access” before it lets an app do that. Lazuli only uses its own folder.":
     "Pour cela, Android demande d’autoriser « l’accès à tous les fichiers ». Lazuli n’utilise que son propre dossier.",
-  "Allow access…": "Autoriser l’accès…",
+  "Allow access": "Autoriser l’accès",
 
   // Creating a project
   "Project name": "Nom du projet",
@@ -91,7 +91,7 @@ const FRENCH = {
   "Could not create the project": "Impossible de créer le projet",
   Name: "Nom",
   Location: "Emplacement",
-  "Browse…": "Parcourir…",
+  "Browse": "Parcourir",
 
   // The project
   "Click to change the cover": "Cliquer pour changer la couverture",
@@ -150,8 +150,8 @@ const FRENCH = {
   "No image chosen": "Aucune image choisie",
 
   // Pictures
-  "Take a photo…": "Prendre une photo…",
-  "Choose from gallery…": "Choisir dans la galerie…",
+  "Take a photo": "Prendre une photo",
+  "Choose from gallery": "Choisir dans la galerie",
   "No images yet.": "Aucune image pour l’instant.",
   "Every image you add is kept.": "Toutes les images ajoutées sont gardées.",
   "Drop images here, or paste one — a file, a screenshot, or a copied path. Every image you add is kept.":

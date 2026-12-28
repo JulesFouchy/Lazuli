@@ -150,7 +150,7 @@ export function openNewProjectDialog(
               locationInput,
               el("button", {
                 class: "button",
-                text: t("Browse…"),
+                text: t("Browse"),
                 onclick: () => void browse(),
               }),
             ),
