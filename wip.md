@@ -1,8 +1,8 @@
 ## Triage
 
-- ctrl + scroll to zoom in/out when in project page to better see the whole timeline (and a popup you can click to reset zoom to normal) Maybe it just scales down the image, and when too small we switch to the mode where there is the small square image to the left, and the sentence to the right, which is a nice view mode in and of itself
-
 - we should also be able to use video instead of an image for an entry, and would be cool if i can record it directly from Lazuli : open record mode, go to your app, press a shortcut to start recording, do your thing, same shortcut to stop recording. This records fullscreen, simple. (or do the same rect selector as screen-to-gif ? With auto-fitting on a window ?)
+
+- ctrl + scroll to zoom in/out when in project page to better see the whole timeline (and a popup you can click to reset zoom to normal) Maybe it just scales down the image, and when too small we switch to the mode where there is the small square image to the left, and the sentence to the right, which is a nice view mode in and of itself
 
 - web version
 
@@ -15,7 +15,8 @@
 - move all my projects off of the repo, and sync them with git
 
 - release version 1.0
-- setup store to sell for 1€
+- setup store to sell for 1€?
+- Monétiser le fait de stocker un projet sur nos serveurs? (pour du backup,  du partage à plusieurs personnes,  ou entre tes devices) Prix en fonction de la taille de ce que tu stocke, et si tu veux pas payer tu peux faire le stockage toi même avec git drive syncthing etc, on a une bonne doc pour t'expliquer comment faire
 - tagline ideas : "tell your story/journey through pictures"? "Let pictures tell your journey"? "Pictures that tell your journey". "Hop là hop là, avec Lapis on se motive à avancer sur ses projets !" => c'est bien, le pitch de Lapis c'est que tu te motive à avancer et tu vois ton progrès. "Keep motivation to work on your projects, one day at a time"
 
 ## Import initial projects
