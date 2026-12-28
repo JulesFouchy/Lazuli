@@ -843,7 +843,20 @@ body.dragging * {
   padding: 14px 18px 10px;
 }
 
-/* Today, at the top of the timeline. */
+/* Today, at the top of the timeline. An outline rather than a raised card: it
+   is the place of an entry, not one. */
+.card--today,
+.card--today:hover {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: none;
+  box-shadow: none;
+}
+
+.card--today:hover {
+  border-color: var(--text-faint);
+}
+
 .card--today .card__head {
   align-items: center;
   gap: 18px;
