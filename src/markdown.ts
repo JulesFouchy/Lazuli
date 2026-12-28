@@ -376,7 +376,7 @@ export function hasMarkup(source: string): boolean {
   return plainInline(source) !== source;
 }
 
-// --- turning emphasis on and off --------------------------------------------
+// --- turning formatting on and off ------------------------------------------
 
 export type Emphasis = keyof Style;
 
@@ -432,6 +432,23 @@ export function toggleEmphasis(
 ): Edited {
   if (start === end) return toggleAtCaret(source, start, style);
 
+  const parts = selectedParts(source, start, end, style);
+  // Off only when all of it is on, so a half-bold selection becomes bold.
+  const edits = parts.every((part) => part.on)
+    ? parts.flatMap(({ on }) => (on ? strip(on, style) : []))
+    : parts.flatMap(({ line, from, to, on }) =>
+        on ? [] : wrap(source, line, from, to, style),
+      );
+  return applyEdits(source, start, end, edits);
+}
+
+/** What is selected of each line's text, and the `style` it is already in. */
+function selectedParts(
+  source: string,
+  start: number,
+  end: number,
+  style: Emphasis,
+): { line: Line; from: number; to: number; on?: Span }[] {
   const parts: { line: Line; from: number; to: number; on?: Span }[] = [];
   for (let at = start; at <= end; ) {
     const line = lineAround(source, at);
@@ -448,13 +465,80 @@ export function toggleEmphasis(
     }
     at = line.to + 1;
   }
-  // Off only when all of it is on, so a half-bold selection becomes bold.
-  const edits = parts.every((part) => part.on)
-    ? parts.flatMap(({ on }) => (on ? strip(on, style) : []))
-    : parts.flatMap(({ line, from, to, on }) =>
-        on ? [] : wrap(source, line, from, to, style),
-      );
+  return parts;
+}
+
+/** What a whole line can be. */
+export type LineKind = "heading" | "list";
+
+/** Everything a button can turn on and off. */
+export type Format = Emphasis | LineKind;
+
+/** What a button writes at the start of a line for each kind. */
+const PREFIXES: Record<LineKind, string> = { heading: "# ", list: "- " };
+
+/** Turn a format on or off for what is selected. */
+export function toggleFormat(
+  source: string,
+  start: number,
+  end: number,
+  format: Format,
+): Edited {
+  if (!isLineKind(format)) return toggleEmphasis(source, start, end, format);
+
+  const lines = selectedLines(source, start, end);
+  // As for an emphasis: off only when every line has it.
+  const off = lines.every((line) => line.kind === format);
+  const edits = lines
+    .filter((line) => off || line.kind !== format)
+    .map(({ begins, text }) => ({
+      at: begins,
+      // Whatever the line was before, since it cannot be a title and an item.
+      remove: text - begins,
+      insert: off ? "" : PREFIXES[format],
+      opens: true,
+    }));
   return applyEdits(source, start, end, edits);
+}
+
+/** Whether all of what is selected has a format, so toggling would take it off. */
+export function hasFormat(
+  source: string,
+  start: number,
+  end: number,
+  format: Format,
+): boolean {
+  const on = isLineKind(format)
+    ? selectedLines(source, start, end).map((line) => line.kind === format)
+    : selectedParts(source, start, end, format).map((part) => !!part.on);
+  return on.length > 0 && on.every(Boolean);
+}
+
+const isLineKind = (format: Format): format is LineKind => format in PREFIXES;
+
+/** The lines a selection reaches into, blank ones left out. */
+function selectedLines(
+  source: string,
+  start: number,
+  end: number,
+): { begins: number; text: number; kind: LineKind | null }[] {
+  const lines: { begins: number; text: number; kind: LineKind | null }[] = [];
+  let begins = start === 0 ? 0 : source.lastIndexOf("\n", start - 1) + 1;
+  // A selection that stops at the very start of a line has none of it.
+  while (begins < end || begins <= start) {
+    const line = lineAround(source, begins);
+    const whole = source.slice(begins, line.to);
+    if (whole.trim()) {
+      const kind = HEADING.test(whole)
+        ? "heading"
+        : BULLET.test(whole) || NUMBERED.test(whole)
+          ? "list"
+          : null;
+      lines.push({ begins, text: line.from, kind });
+    }
+    begins = line.to + 1;
+  }
+  return lines;
 }
 
 /**

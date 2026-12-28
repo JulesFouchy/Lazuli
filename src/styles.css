@@ -574,6 +574,37 @@ input {
   pointer-events: none;
 }
 
+/* The bar of formatting buttons over a selection: see `format-menu.ts`. */
+.format-menu {
+  position: fixed;
+  /* With the other menus, above the dialog the field may be in. */
+  z-index: 70;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-2);
+}
+
+.format-menu .button {
+  padding: 5px;
+  border-radius: 6px;
+}
+
+.format-menu .button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Big enough for a finger. */
+@media (pointer: coarse) {
+  .format-menu .button {
+    padding: 11px;
+  }
+}
+
 /* --- launch screen ------------------------------------------------------- */
 
 .launch {

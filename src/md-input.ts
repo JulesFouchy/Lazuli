@@ -19,25 +19,29 @@
 // by character offset; see `caretOffset`.
 
 import { showSpellingSuggestions } from "./api";
+import { attachFormatMenu } from "./format-menu";
 import { t } from "./i18n";
 import {
+  hasFormat,
   highlight,
-  toggleEmphasis,
+  toggleFormat,
   wordAround,
   type Emphasis,
+  type Format,
 } from "./markdown";
 import { el, toastError } from "./ui";
 
 /**
  * What a field says it accepts, written once so the fields cannot come to
  * promise different things. The shorter one is for a field that is one line,
- * where a heading or a list has nowhere to go.
+ * where a title or a list has nowhere to go. In the order of the buttons in
+ * `format-menu.ts`.
  */
 export const MARKDOWN_HINT =
-  t("Markdown: **bold**, *italic*, `code`, ~~struck~~, # headings and - lists");
+  t("Markdown: **bold**, *italic*, ~~struck~~, # titles, - lists and `code`");
 
 export const MARKDOWN_HINT_INLINE =
-  t("Markdown: **bold**, *italic*, `code` and ~~struck~~");
+  t("Markdown: **bold**, *italic*, ~~struck~~ and `code`");
 
 export interface MarkdownInputOptions {
   /**
@@ -192,10 +196,10 @@ export function markdownInput(
     lastPushAt = 0;
   };
 
-  /** Turn an emphasis on or off, as one step to undo. */
-  const emphasise = (style: Emphasis): void => {
+  /** Turn a format on or off, as one step to undo. */
+  const toggle = (format: Format): void => {
     const selected = selectedOffsets(node);
-    const next = toggleEmphasis(source, selected.start, selected.end, style);
+    const next = toggleFormat(source, selected.start, selected.end, format);
     if (next.source !== source) {
       undoStack.push({ source, caret: selected.end });
       if (undoStack.length > MAX_UNDO) undoStack.shift();
@@ -271,7 +275,7 @@ export function markdownInput(
       const style = EMPHASIS_KEYS.get(event.shiftKey ? `shift+${key}` : key);
       if (style) {
         event.preventDefault();
-        emphasise(style);
+        toggle(style);
         return;
       }
     }
@@ -309,6 +313,24 @@ export function markdownInput(
 
   node.addEventListener("focus", () => options.onFocus?.());
   node.addEventListener("blur", () => options.onBlur?.(source));
+
+  // After the focus listener above, which can put the source back in place of
+  // the formatted text.
+  attachFormatMenu(node, {
+    singleLine: options.singleLine ?? false,
+    isOn: (format) => {
+      const { start, end } = selectedOffsets(node);
+      return hasFormat(node.textContent ?? "", start, end, format);
+    },
+    toggle: (format) => {
+      // A phone's keyboard can still be composing the word that was selected.
+      if (composing) {
+        composing = false;
+        read();
+      }
+      toggle(format);
+    },
+  });
 
   return {
     node,

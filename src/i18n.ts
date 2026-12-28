@@ -127,10 +127,16 @@ const FRENCH = {
   Note: "Note",
   Date: "Date",
   "Images ({count})": "Images ({count})",
-  "Markdown: **bold**, *italic*, `code`, ~~struck~~, # headings and - lists":
-    "Markdown : **gras**, *italique*, `code`, ~~barré~~, # titres et - listes",
-  "Markdown: **bold**, *italic*, `code` and ~~struck~~":
-    "Markdown : **gras**, *italique*, `code` et ~~barré~~",
+  "Markdown: **bold**, *italic*, ~~struck~~, # titles, - lists and `code`":
+    "Markdown : **gras**, *italique*, ~~barré~~, # titres, - listes et `code`",
+  "Markdown: **bold**, *italic*, ~~struck~~ and `code`":
+    "Markdown : **gras**, *italique*, ~~barré~~ et `code`",
+  "Bold (Ctrl+B)": "Gras (Ctrl+B)",
+  "Italic (Ctrl+I)": "Italique (Ctrl+I)",
+  "Strikethrough (Ctrl+Shift+X)": "Barré (Ctrl+Maj+X)",
+  Title: "Titre",
+  List: "Liste",
+  "Code (Ctrl+E)": "Code (Ctrl+E)",
   "Could not change the date": "Impossible de changer la date",
   "Could not save the note": "Impossible d’enregistrer la note",
   "Could not choose that image": "Impossible de choisir cette image",
