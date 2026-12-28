@@ -7,7 +7,7 @@
 
 import { setDateFormat, type DateFormat } from "./api";
 import { language, t } from "./i18n";
-import { toastError } from "./ui";
+import { settled, toastError } from "./ui";
 
 const MONTHS =
   language === "fr"
@@ -55,11 +55,14 @@ export function toggleDateFormat(): void {
   // write. The rescan the write triggers says the same thing, so nothing moves
   // when it lands — unless the write failed, and then the page goes back to
   // what is actually on disk.
-  void setDateFormat(current).catch((err) => {
-    current = previous;
-    for (const listener of listeners) listener();
-    toastError(t("Could not save the date format"), err);
-  });
+  void setDateFormat(current).then(
+    () => settled("date-format"),
+    (err) => {
+      current = previous;
+      for (const listener of listeners) listener();
+      toastError(t("Could not save the date format"), err, "date-format");
+    },
+  );
 }
 
 export function onDateFormatChange(listener: () => void): () => void {

@@ -31,6 +31,8 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - Appearance is now Settings. It and Trash are icons in the corner of the banner.
 - **Zoom as far as you like in the viewer**, with Ctrl and the wheel or a pinch on a trackpad. A click still zooms in and out as before.
 - Right-click menus say what each choice does under its name, rather than in a tooltip.
+- **A note that could not be saved is tried again**, every few seconds while the entry is open and once more as you close it. It used to wait for you to type something else.
+- An error message goes by itself once what it was about works again, and failing twice shows it once.
 
 ## 0.4.0 — 2026-09-22
 

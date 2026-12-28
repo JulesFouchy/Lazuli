@@ -12,7 +12,7 @@ import { t } from "./i18n";
 import { plainText } from "./markdown";
 import { openModal, replaceModalBody } from "./modal";
 import { HAS_RECYCLE_BIN } from "./platform";
-import { el, toastError } from "./ui";
+import { el, settled, toastError } from "./ui";
 
 /** `root` is the open project's folder, which the pictures are read from. */
 export function openTrashDialog(root: string): void {
@@ -24,10 +24,13 @@ export function openTrashDialog(root: string): void {
 }
 
 async function refresh(root: string): Promise<void> {
+  const about = `trash:${root}`;
   try {
-    replaceModalBody(body(root, await trashContents()));
+    const items = await trashContents();
+    settled(about);
+    replaceModalBody(body(root, items));
   } catch (err) {
-    toastError(t("Could not read the trash"), err);
+    toastError(t("Could not read the trash"), err, about);
   }
 }
 

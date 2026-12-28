@@ -14,7 +14,7 @@ import {
   setMyNameHere,
 } from "./api";
 import { t } from "./i18n";
-import { el, toastError } from "./ui";
+import { el, settled, toastError } from "./ui";
 
 /** What the last read said, so Settings paints without waiting for a call. */
 let known: MyProfile | null = null;
@@ -89,11 +89,16 @@ export function profileSection(projectName: string | null): HTMLElement {
   };
   repaintSection = paint;
 
-  const apply = async (call: Promise<MyProfile>, whenItFails: string) => {
+  const apply = async (
+    call: Promise<MyProfile>,
+    about: "my-name" | "my-picture",
+    whenItFails: string,
+  ) => {
     try {
       adopt(await call);
+      settled(about);
     } catch (err) {
-      toastError(whenItFails, err);
+      toastError(whenItFails, err, about);
     }
     paint();
   };
@@ -103,7 +108,7 @@ export function profileSection(projectName: string | null): HTMLElement {
   // open project each time.
   nameField.addEventListener("blur", () => {
     if (nameField.value.trim() === (known?.name ?? "")) return;
-    void apply(setMyName(nameField.value), t("Could not change your name"));
+    void apply(setMyName(nameField.value), "my-name", t("Could not change your name"));
   });
   nameField.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -113,7 +118,7 @@ export function profileSection(projectName: string | null): HTMLElement {
   });
 
   remove.onclick = () =>
-    void apply(clearMyAvatar(), t("Could not remove the picture"));
+    void apply(clearMyAvatar(), "my-picture", t("Could not remove the picture"));
 
   file.addEventListener("change", () => {
     const chosen = file.files?.[0];
@@ -122,6 +127,7 @@ export function profileSection(projectName: string | null): HTMLElement {
     void chosen.arrayBuffer().then((buffer) =>
       apply(
         setMyAvatar(chosen.name, new Uint8Array(buffer)),
+        "my-picture",
         t("Could not use that picture"),
       ),
     );
@@ -183,6 +189,7 @@ function nameHereField(projectName: string): HTMLElement {
     placeholder: known?.name ?? t("Your name"),
   }) as HTMLInputElement;
   let saved = "";
+  const about = `my-name-in:${projectName}`;
   void myNameHere()
     .then((name) => {
       saved = name ?? "";
@@ -196,8 +203,11 @@ function nameHereField(projectName: string): HTMLElement {
     void setMyNameHere(name || null)
       .then(() => {
         saved = name;
+        settled(about);
       })
-      .catch((err) => toastError(t("Could not change how you appear here"), err));
+      .catch((err) =>
+        toastError(t("Could not change how you appear here"), err, about),
+      );
   });
   field.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {

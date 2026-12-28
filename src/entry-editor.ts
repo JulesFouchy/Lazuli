@@ -21,10 +21,13 @@ import {
 import { closeModal, openModal, replaceModalBody } from "./modal";
 import { entryKey, markDeleting, unmarkDeleting } from "./pending";
 import { coarsePointer } from "./platform";
-import { el, focusWhenActive, toast, toastError } from "./ui";
+import { el, focusWhenActive, settled, toast, toastError } from "./ui";
 
 /** How long to wait after the last keystroke before writing to disk. */
 const SAVE_DEBOUNCE_MS = 400;
+
+/** How long to wait before trying again to write a note that could not be. */
+const SAVE_RETRY_MS = 3000;
 
 /**
  * The fields of the editor currently on screen.
@@ -40,11 +43,13 @@ interface OpenEditor {
   pickerHost: HTMLElement;
   /** What the picker was last drawn from, so it is rebuilt only when it changed. */
   pickerSignature: string;
+  /** Whether the note holds something the disk does not. */
+  noteUnsaved: () => boolean;
   /**
-   * Write the note now rather than when the debounce next fires. Resolves once
-   * no save is under way.
+   * Write the note now if anything in it is unsaved, rather than when the
+   * debounce or the retry next fires. Resolves once no save is under way.
    */
-  flushNote: () => Promise<void>;
+  saveNote: () => Promise<void>;
 }
 
 let editor: OpenEditor | null = null;
@@ -84,8 +89,9 @@ export function openEntryEditor(id: string, context: EditorContext): void {
     body: built.node,
     onClose: () => {
       // Escape, the backdrop and Back all land here. Whatever is still sitting
-      // in the debounce is written rather than lost.
-      const saved = editor?.flushNote();
+      // in the debounce is written rather than lost, and a note that could not
+      // be written so far is tried once more.
+      const saved = editor?.saveNote();
       if (draft) void saved?.then(() => discardIfEmpty(draft, context));
       // Closing the dialog on an open preview leaves nothing to stop it.
       stopCamera();
@@ -134,8 +140,9 @@ export function refreshEntryEditor(id: string, context: EditorContext): void {
     editor.dateInput.value = entry.journal_date;
   }
   // Not while it has the caret: what came back is this field's own last save,
-  // and anything typed since is newer than it.
-  if (document.activeElement !== editor.note.node) {
+  // and anything typed since is newer than it. Nor while it holds what could not
+  // be written yet, which exists nowhere else.
+  if (document.activeElement !== editor.note.node && !editor.noteUnsaved()) {
     editor.note.setValue(entry.text);
   }
 
@@ -171,39 +178,58 @@ function editorBody(
       // A date alone is not an entry: it is written with the note or picture.
       if (!draft.written) return;
     }
+    const about = `date:${id}`;
     void ensureWritten(id)
       .then(() => updateEntry(id, { date }))
-      .catch((err) => toastError(t("Could not change the date"), err));
+      .then(
+        () => settled(about),
+        (err) => toastError(t("Could not change the date"), err, about),
+      );
   });
 
   let timer: number | undefined;
   let saving = Promise.resolve();
-  const writeNote = async (text: string) => {
-    if (draft) {
-      draft.entry.text = text;
-      if (!draft.written && !text.trim()) return;
-    }
+  // How many edits there have been, and how many of them are on disk.
+  let edits = 0;
+  let savedEdits = 0;
+  const writeNote = async (text: string, upTo: number, retrying: boolean) => {
+    // A save queued before this one can have written it already.
+    if (savedEdits >= upTo) return;
+    const about = `note:${id}`;
+    if (draft) draft.entry.text = text;
     try {
-      await ensureWritten(id);
-      await updateEntry(id, { text });
+      // A new entry with nothing in it is not one to write.
+      if (!draft || draft.written || text.trim()) {
+        await ensureWritten(id);
+        await updateEntry(id, { text });
+      }
+      savedEdits = upTo;
+      settled(about);
     } catch (err) {
-      toastError(t("Could not save the note"), err);
+      // A retry is not something the user did, so it says nothing: the message
+      // is already up, or was clicked away.
+      if (!retrying) toastError(t("Could not save the note"), err, about);
+      // Only while this form is open, and nothing newer is waiting to be saved.
+      if (editor?.note === note && timer === undefined) {
+        timer = window.setTimeout(() => void saveNote(true), SAVE_RETRY_MS);
+      }
     }
   };
-  const saveNote = () => {
+  const saveNote = (retrying = false) => {
     window.clearTimeout(timer);
     timer = undefined;
     const text = note.value();
+    const upTo = edits;
     // One after the other, so the last one typed is the last one written.
-    saving = saving.then(() => writeNote(text));
+    saving = saving.then(() => writeNote(text, upTo, retrying));
     return saving;
   };
-  const flushNote = () => (timer === undefined ? saving : saveNote());
 
   const note = markdownInput({
     class: "input md-input--note",
     placeholder: t("What happened today?"),
     onInput: () => {
+      edits += 1;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void saveNote(), SAVE_DEBOUNCE_MS);
     },
@@ -250,7 +276,8 @@ function editorBody(
       imagesLabel,
       pickerHost,
       pickerSignature: pickerSignature(entry),
-      flushNote,
+      noteUnsaved: () => savedEdits !== edits,
+      saveNote: () => saveNote(),
     },
   };
 }
@@ -263,11 +290,13 @@ function imagePicker(entry: Entry, context: EditorContext): HTMLElement {
     chosen: entry.image,
     entryId: entry.id,
     onChoose: async (filename) => {
+      const about = `image:${entry.id}`;
       try {
         await updateEntry(entry.id, { image: filename });
+        settled(about);
         context.refresh();
       } catch (err) {
-        toastError(t("Could not choose that image"), err);
+        toastError(t("Could not choose that image"), err, about);
       }
     },
     onChanged: () => context.refresh(),
@@ -336,11 +365,13 @@ function coverBody(context: EditorContext): HTMLElement {
       chosen: project.meta.cover,
       entryId: null,
       onChoose: async (filename) => {
+        const about = `cover:${project.root}`;
         try {
           await setCover(filename);
+          settled(about);
           context.refresh();
         } catch (err) {
-          toastError(t("Could not set the cover"), err);
+          toastError(t("Could not set the cover"), err, about);
         }
       },
       onChanged: () => context.refresh(),

@@ -85,7 +85,7 @@ import { openTrashDialog } from "./trash-view";
 import { displayedEntries, renderTimeline } from "./timeline";
 import { storageGranted, storageRequest } from "./storage-access";
 import { startTitlebar } from "./titlebar";
-import { clear, el, isEditing, toast, toastError } from "./ui";
+import { clear, el, isEditing, settled, toast, toastError } from "./ui";
 
 function appRoot(): HTMLElement {
   const node = document.getElementById("app");
@@ -144,6 +144,7 @@ let listsAsked = 0;
 async function readProjects(): Promise<void> {
   const asked = ++listsAsked;
   const projects = await whileBusy(listedProjects());
+  settled("project-list");
   if (asked === listsAsked) knownProjects = projects;
 }
 
@@ -264,7 +265,9 @@ function launchView(): HTMLElement {
     })
     // Without this a failure leaves the screen looking like a first run. It
     // happens: the window can be up and asking before the backend is ready.
-    .catch((err) => toastError(t("Could not read the project list"), err));
+    .catch((err) =>
+      toastError(t("Could not read the project list"), err, "project-list"),
+    );
 
   return view;
 }
@@ -412,8 +415,10 @@ function banner(project: Project): HTMLElement {
     onBlur: (written) => {
       const trimmed = written.trim();
       if (trimmed && trimmed !== project.meta.name) {
-        void setProjectName(trimmed, project.meta.name).catch((err) =>
-          toastError(t("Could not rename the project"), err),
+        const about = `rename:${project.root}`;
+        void setProjectName(trimmed, project.meta.name).then(
+          () => settled(about),
+          (err) => toastError(t("Could not rename the project"), err, about),
         );
       }
       // Back to the formatted name either way. The rescan a save triggers
@@ -640,8 +645,10 @@ let opensAsked = 0;
  */
 async function loadProject(path: string, quiet = false): Promise<boolean> {
   const asked = ++opensAsked;
+  const about = `open:${path}`;
   try {
     const project = await whileBusy(openProject(path));
+    settled(about);
     if (asked !== opensAsked) return false;
     adopt(project);
     render();
@@ -649,7 +656,7 @@ async function loadProject(path: string, quiet = false): Promise<boolean> {
     return true;
   } catch (err) {
     if (asked === opensAsked && !quiet) {
-      toastError(t("Could not open that folder"), err);
+      toastError(t("Could not open that folder"), err, about);
     }
     return false;
   }

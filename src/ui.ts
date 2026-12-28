@@ -114,10 +114,41 @@ export function toast(message: string, options: ToastOptions = {}): () => void {
  * on screen — a sentence plus whatever Rust said — and a timer that is generous
  * for "Added 3 images" is not long enough to read one of these, still less to
  * read it after the pointer has brushed past and cut the timer short.
+ *
+ * `about` is for a failure that can stop being true: see [`toastProblem`].
  */
-export function toastError(context: string, err: unknown): void {
+export function toastError(context: string, err: unknown, about?: string): void {
   const detail = typeof err === "string" ? err : String(err);
-  toast(t("{context}: {detail}", { context, detail }), { error: true, duration: null });
+  const message = t("{context}: {detail}", { context, detail });
+  if (about === undefined) toast(message, { error: true, duration: null });
+  else toastProblem(about, message);
+}
+
+/** The way to take down each problem on screen, by what it is about. */
+const problems = new Map<string, () => void>();
+
+/**
+ * Show an error that goes by itself once [`settled`] says it is over.
+ *
+ * Only for something the next success really makes good: a note that saves the
+ * second time is saved, but an image that could not be added is not in the
+ * entry because another one was. `about` therefore names the operation and what
+ * it was done to. Failing again replaces the message rather than stacking a
+ * second one.
+ */
+export function toastProblem(about: string, message: string): void {
+  settled(about);
+  const dismiss = toast(message, {
+    error: true,
+    duration: null,
+    onGone: () => problems.delete(about),
+  });
+  problems.set(about, dismiss);
+}
+
+/** Take down the error about something that has now worked, if there is one. */
+export function settled(about: string): void {
+  problems.get(about)?.();
 }
 
 /**

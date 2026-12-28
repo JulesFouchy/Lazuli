@@ -10,7 +10,7 @@ import { importImageBytes } from "./api";
 import { fileStamp } from "./dates";
 import { withPicture } from "./drafts";
 import { t } from "./i18n";
-import { el, focusWhenActive, toast, toastError } from "./ui";
+import { el, focusWhenActive, settled, toast, toastError, toastProblem } from "./ui";
 
 /**
  * The stream currently feeding a preview, if any.
@@ -58,10 +58,11 @@ export async function openCamera(
   try {
     stream = await startStream();
   } catch (err) {
-    toast(cameraProblem(err), { error: true, duration: null });
+    toastProblem("camera", cameraProblem(err));
     options.onClosed();
     return;
   }
+  settled("camera");
   // Cancelled while the permission prompt was up: the picker is already back,
   // so the stream has nowhere to go.
   if (!host.isConnected) {
