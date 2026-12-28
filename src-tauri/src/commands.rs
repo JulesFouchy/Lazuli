@@ -16,6 +16,7 @@ use crate::atomic;
 use crate::authors;
 use crate::conflicts;
 use crate::dates;
+use crate::lang::say;
 use crate::library::{self, Slot};
 use crate::model::{is_image, DateFormat, Project, ProjectMeta, SortOrder};
 use crate::paths::{folder_name_for, is_named_after, unique_path};
@@ -861,19 +862,28 @@ pub fn undo_delete(app: AppHandle, state: State<AppState>) -> CmdResult<Option<U
                 }
 
                 match &record.what {
-                    Deleted::Entry => "Restored the entry".to_owned(),
+                    Deleted::Entry => say("Restored the entry", "Entrée restaurée").to_owned(),
                     Deleted::File(name) if &restored_as == name => {
-                        format!("Restored {restored_as}")
+                        say(
+                            format!("Restored {restored_as}"),
+                            format!("{restored_as} restauré"),
+                        )
                     }
                     // The old name was taken in the meantime; say so rather
                     // than letting a file appear under a name nobody chose.
-                    Deleted::File(_) => format!("Restored as {restored_as}"),
+                    Deleted::File(_) => say(
+                        format!("Restored as {restored_as}"),
+                        format!("Restauré sous le nom {restored_as}"),
+                    ),
                 }
             }
             // The trash was emptied by hand, or the deletion is old enough that
             // its contents have gone on to the system Recycle Bin. The record is
             // already popped, so a second Ctrl+Z moves further back.
-            Err(err) => format!("Could not undo: {err:#}"),
+            Err(err) => say(
+                format!("Could not undo: {err:#}"),
+                format!("Impossible d’annuler : {err:#}"),
+            ),
         };
         Ok(Some(UndoOutcome {
             message,

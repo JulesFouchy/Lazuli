@@ -23,6 +23,7 @@ use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::lang::say;
 use crate::model::EntryFrontmatter;
 use crate::store::ENTRY_FILE;
 
@@ -82,7 +83,7 @@ pub fn of_entry(dir: &Path, contents: &str, names: &[String]) -> Option<Conflict
         return None;
     }
 
-    let mut versions = vec![version("This copy", contents)];
+    let mut versions = vec![version(say("This copy", "Cette copie"), contents)];
     for path in sidecars {
         let Ok(text) = fs::read_to_string(&path) else {
             continue;
@@ -90,7 +91,7 @@ pub fn of_entry(dir: &Path, contents: &str, names: &[String]) -> Option<Conflict
         let label = path
             .file_name()
             .and_then(|name| name.to_str())
-            .unwrap_or("The other copy")
+            .unwrap_or(say("The other copy", "L’autre copie"))
             .to_owned();
         versions.push(version(&label, &text));
     }
@@ -199,7 +200,10 @@ fn split_markers(contents: &str) -> Option<Vec<Version>> {
         }
     }
 
-    Some(vec![version("Yours", &ours), version("Theirs", &theirs)])
+    Some(vec![
+        version(say("Yours", "La vôtre"), &ours),
+        version(say("Theirs", "La leur"), &theirs),
+    ])
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]

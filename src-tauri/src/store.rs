@@ -15,6 +15,7 @@ use std::time::SystemTime;
 use crate::atomic;
 use crate::authors;
 use crate::conflicts;
+use crate::lang::say;
 use crate::model::{
     is_image, DateFormat, Entry, EntryFrontmatter, Project, ProjectMeta, SortOrder,
 };
@@ -450,20 +451,34 @@ pub fn write_meta(root: &Path, meta: &ProjectMeta) -> Result<()> {
 /// wrong while the name is still being typed, instead of after the click.
 pub fn new_project_problem(root: &Path) -> Option<String> {
     if is_project(root) {
-        return Some(format!("{} is already a project.", root.display()));
+        return Some(say(
+            format!("{} is already a project.", root.display()),
+            format!("{} est déjà un projet.", root.display()),
+        ));
     }
     if !root.exists() {
         return None;
     }
     if !root.is_dir() {
-        return Some(format!("{} is a file, not a folder.", root.display()));
+        return Some(say(
+            format!("{} is a file, not a folder.", root.display()),
+            format!("{} est un fichier, pas un dossier.", root.display()),
+        ));
     }
     match fs::read_dir(root) {
         Ok(mut listing) => listing
             .next()
             .is_some()
-            .then(|| format!("{} already exists and is not empty.", root.display())),
-        Err(err) => Some(format!("{} cannot be read: {err}", root.display())),
+            .then(|| {
+                say(
+                    format!("{} already exists and is not empty.", root.display()),
+                    format!("{} existe déjà et n’est pas vide.", root.display()),
+                )
+            }),
+        Err(err) => Some(say(
+            format!("{} cannot be read: {err}", root.display()),
+            format!("{} est illisible : {err}", root.display()),
+        )),
     }
 }
 

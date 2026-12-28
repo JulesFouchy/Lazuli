@@ -19,6 +19,7 @@
 // by character offset; see `caretOffset`.
 
 import { showSpellingSuggestions } from "./api";
+import { t } from "./i18n";
 import { highlight, wordAround } from "./markdown";
 import { el, toastError } from "./ui";
 
@@ -28,10 +29,10 @@ import { el, toastError } from "./ui";
  * where a heading or a list has nowhere to go.
  */
 export const MARKDOWN_HINT =
-  "Markdown: **bold**, *italic*, `code`, ~~struck~~, # headings and - lists";
+  t("Markdown: **bold**, *italic*, `code`, ~~struck~~, # headings and - lists");
 
 export const MARKDOWN_HINT_INLINE =
-  "Markdown: **bold**, *italic*, `code` and ~~struck~~";
+  t("Markdown: **bold**, *italic*, `code` and ~~struck~~");
 
 export interface MarkdownInputOptions {
   /**
@@ -228,7 +229,7 @@ export function markdownInput(
     if (ctrl && event.key === ";") {
       event.preventDefault();
       void showSpellingSuggestions().catch((err) =>
-        toastError("Could not open the spelling suggestions", err),
+        toastError(t("Could not open the spelling suggestions"), err),
       );
       return;
     }

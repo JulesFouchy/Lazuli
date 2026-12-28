@@ -10,6 +10,7 @@ import type { Entry, Project } from "./api";
 import { setCover, trashEntry, updateEntry } from "./api";
 import { stopCamera } from "./camera";
 import { formatRealWorld } from "./dates";
+import { t } from "./i18n";
 import { renderImagePicker } from "./image-picker";
 import {
   markdownInput,
@@ -102,7 +103,7 @@ export function refreshEntryEditor(id: string, context: EditorContext): void {
 
   const entry = context.entry(id);
   if (!entry) {
-    replaceModalBody(el("p", { class: "empty", text: "This entry is gone." }));
+    replaceModalBody(el("p", { class: "empty", text: t("This entry is gone.") }));
     editor = null;
     return;
   }
@@ -119,7 +120,9 @@ export function refreshEntryEditor(id: string, context: EditorContext): void {
   const signature = pickerSignature(entry);
   if (signature !== editor.pickerSignature) {
     editor.pickerSignature = signature;
-    editor.imagesLabel.textContent = `Images (${entry.images.length})`;
+    editor.imagesLabel.textContent = t("Images ({count})", {
+      count: entry.images.length,
+    });
     editor.pickerHost.replaceChildren(imagePicker(entry, context));
   }
 }
@@ -140,7 +143,7 @@ function editorBody(
   dateInput.addEventListener("change", () => {
     if (!dateInput.value) return;
     void updateEntry(id, { date: dateInput.value }).catch((err) =>
-      toastError("Could not change the date", err),
+      toastError(t("Could not change the date"), err),
     );
   });
 
@@ -151,7 +154,7 @@ function editorBody(
     try {
       await updateEntry(id, { text: note.value() });
     } catch (err) {
-      toastError("Could not save the note", err);
+      toastError(t("Could not save the note"), err);
     }
   };
   /** Write now if a save is still waiting on the debounce, otherwise do nothing. */
@@ -161,7 +164,7 @@ function editorBody(
 
   const note = markdownInput({
     class: "input md-input--note",
-    placeholder: "What happened today?",
+    placeholder: t("What happened today?"),
     onInput: () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void saveNote(), SAVE_DEBOUNCE_MS);
@@ -178,7 +181,9 @@ function editorBody(
   });
   note.setValue(entry.text);
 
-  const imagesLabel = el("label", { text: `Images (${entry.images.length})` });
+  const imagesLabel = el("label", {
+    text: t("Images ({count})", { count: entry.images.length }),
+  });
   const pickerHost = el("div", {}, imagePicker(entry, context));
 
   return {
@@ -190,7 +195,7 @@ function editorBody(
       el(
         "div",
         { class: "field" },
-        el("label", { text: "Note" }),
+        el("label", { text: t("Note") }),
         note.node,
         // Said here because the field is Markdown source rather than a
         // formatting toolbar, so nothing else would say it. The field styles
@@ -198,7 +203,7 @@ function editorBody(
         el("p", { class: "hint", text: MARKDOWN_HINT }),
       ),
       el("div", { class: "field" }, imagesLabel, pickerHost),
-      el("div", { class: "field" }, el("label", { text: "Date" }), dateInput),
+      el("div", { class: "field" }, el("label", { text: t("Date") }), dateInput),
     ),
     fields: {
       id,
@@ -224,7 +229,7 @@ function imagePicker(entry: Entry, context: EditorContext): HTMLElement {
         await updateEntry(entry.id, { image: filename });
         context.refresh();
       } catch (err) {
-        toastError("Could not choose that image", err);
+        toastError(t("Could not choose that image"), err);
       }
     },
     onChanged: () => context.refresh(),
@@ -251,14 +256,14 @@ export function deleteEntry(id: string, context: EditorContext): void {
   const deleted = trashEntry(id).then(
     () => true,
     (err) => {
-      toastError("Could not delete the entry", err);
+      toastError(t("Could not delete the entry"), err);
       return false;
     },
   );
   // Offered at once, like the card disappearing at once.
   // Formatted, not the raw `2026-09-20`: every other date on screen reads as a
   // date, and this one appeared beside them in the trash.
-  context.noteDeletion(`the entry from ${formatRealWorld(entry.journal_date)}`, deleted);
+  context.noteDeletion(t("the entry from {date}", { date: formatRealWorld(entry.journal_date) }), deleted);
   void deleted.then(() => {
     unmarkDeleting(key);
     context.refresh();
@@ -267,7 +272,7 @@ export function deleteEntry(id: string, context: EditorContext): void {
 
 export function openCoverPicker(context: EditorContext): void {
   openModal({
-    title: "Cover image",
+    title: t("Cover image"),
     body: coverBody(context),
     // Same as the entry editor: the preview goes off the page with the dialog.
     onClose: stopCamera,
@@ -294,7 +299,7 @@ function coverBody(context: EditorContext): HTMLElement {
           await setCover(filename);
           context.refresh();
         } catch (err) {
-          toastError("Could not set the cover", err);
+          toastError(t("Could not set the cover"), err);
         }
       },
       onChanged: () => context.refresh(),
@@ -310,9 +315,9 @@ export function announceDeletion(
   undo: () => void,
   onGone?: () => void,
 ): () => void {
-  return toast(`Deleted ${what}`, {
+  return toast(t("Deleted {what}", { what }), {
     action: {
-      label: "Undo",
+      label: t("Undo"),
       // The toast goes up before the delete has been asked for, so the undo
       // waits for the answer -- and does nothing if the delete turned out to
       // fail, which would otherwise pop whatever was underneath it.

@@ -6,12 +6,19 @@
 // implementation of the rule that matters.
 
 import { setDateFormat, type DateFormat } from "./api";
+import { language, t } from "./i18n";
 import { toastError } from "./ui";
 
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
+const MONTHS =
+  language === "fr"
+    ? [
+        "janv.", "févr.", "mars", "avr.", "mai", "juin",
+        "juil.", "août", "sept.", "oct.", "nov.", "déc.",
+      ]
+    : [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      ];
 
 /**
  * The format of whichever project is open.
@@ -51,7 +58,7 @@ export function toggleDateFormat(): void {
   void setDateFormat(current).catch((err) => {
     current = previous;
     for (const listener of listeners) listener();
-    toastError("Could not save the date format", err);
+    toastError(t("Could not save the date format"), err);
   });
 }
 
@@ -60,15 +67,16 @@ export function onDateFormatChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** `Sep 05, 2026` — zero-padded, so the width never changes. */
+/** `Sep 05, 2026`, or `05 sept. 2026` — zero-padded, so the width never changes. */
 export function formatRealWorld(journalDate: string): string {
   const [year, month, day] = journalDate.split("-");
-  return `${MONTHS[Number(month) - 1]} ${day}, ${year}`;
+  const name = MONTHS[Number(month) - 1];
+  return language === "fr" ? `${day} ${name} ${year}` : `${name} ${day}, ${year}`;
 }
 
 /** `Day 39`. Zero and negative numbers are shown honestly. */
 export function formatDayNumber(dayNumber: number): string {
-  return `Day ${dayNumber}`;
+  return t("Day {day}", { day: dayNumber });
 }
 
 /** Whichever format is currently selected. */
@@ -111,9 +119,14 @@ export function fileStamp(when: Date = new Date()): string {
 
 /** `3 days`, `1 day`, `2 months` — the label on a timeline gap connector. */
 export function formatGap(days: number): string {
-  if (days < 60) return days === 1 ? "1 day" : `${days} days`;
+  if (days < 60) return days === 1 ? t("1 day") : t("{count} days", { count: days });
   const months = Math.round(days / 30.44);
-  if (months < 24) return `${months} months`;
-  return `${(days / 365.25).toFixed(1)} years`;
+  if (months < 24) return t("{count} months", { count: months });
+  return t("{count} years", {
+    count: (days / 365.25).toLocaleString(language, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
+  });
 }
 

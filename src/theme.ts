@@ -9,6 +9,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { setThemePreference } from "./api";
+import { t } from "./i18n";
 
 const THEME_KEY = "lazuli.theme";
 const ACCENT_KEY = "lazuli.accent";
@@ -50,14 +51,14 @@ export const DEFAULT_ACCENT = "#ffc95c";
 
 /** The offered accents. The first is the default, and the app's own colour. */
 export const ACCENT_PRESETS: { name: string; hex: string }[] = [
-  { name: "Gold", hex: DEFAULT_ACCENT },
-  { name: "Amber", hex: "#f0a84a" },
-  { name: "Coral", hex: "#f2705d" },
-  { name: "Rose", hex: "#e8618f" },
-  { name: "Violet", hex: "#9b7bf0" },
-  { name: "Sky", hex: "#4d9df0" },
-  { name: "Teal", hex: "#31b8a6" },
-  { name: "Lime", hex: "#8bc44a" },
+  { name: t("Gold"), hex: DEFAULT_ACCENT },
+  { name: t("Amber"), hex: "#f0a84a" },
+  { name: t("Coral"), hex: "#f2705d" },
+  { name: t("Rose"), hex: "#e8618f" },
+  { name: t("Violet"), hex: "#9b7bf0" },
+  { name: t("Sky"), hex: "#4d9df0" },
+  { name: t("Teal"), hex: "#31b8a6" },
+  { name: t("Lime"), hex: "#8bc44a" },
 ];
 
 /**
@@ -73,18 +74,18 @@ export const DEFAULT_BG: Record<Theme, string> = {
 /** The offered grounds, per theme. The first of each is that theme's default. */
 export const BG_PRESETS: Record<Theme, { name: string; hex: string }[]> = {
   dark: [
-    { name: "Lazuli", hex: DEFAULT_BG.dark },
-    { name: "Ink", hex: "#0d0d10" },
-    { name: "Bistre", hex: "#17120d" },
-    { name: "Verdigris", hex: "#071613" },
-    { name: "Porphyry", hex: "#150b14" },
+    { name: t("Lazuli"), hex: DEFAULT_BG.dark },
+    { name: t("Ink"), hex: "#0d0d10" },
+    { name: t("Bistre"), hex: "#17120d" },
+    { name: t("Verdigris"), hex: "#071613" },
+    { name: t("Porphyry"), hex: "#150b14" },
   ],
   light: [
-    { name: "Haze", hex: DEFAULT_BG.light },
-    { name: "Mist", hex: "#eaeff8" },
-    { name: "Paper", hex: "#fbfbfa" },
-    { name: "Vellum", hex: "#f1f0ed" },
-    { name: "Linen", hex: "#f3ece1" },
+    { name: t("Haze"), hex: DEFAULT_BG.light },
+    { name: t("Mist"), hex: "#eaeff8" },
+    { name: t("Paper"), hex: "#fbfbfa" },
+    { name: t("Vellum"), hex: "#f1f0ed" },
+    { name: t("Linen"), hex: "#f3ece1" },
   ],
 };
 

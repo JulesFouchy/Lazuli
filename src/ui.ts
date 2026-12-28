@@ -1,5 +1,6 @@
 // Small DOM helpers and the toast queue.
 
+import { t } from "./i18n";
 type Attrs = Record<string, string | number | boolean | EventListener | null>;
 type Child = Node | string | null | undefined | false;
 
@@ -69,7 +70,7 @@ export function toast(message: string, options: ToastOptions = {}): () => void {
     {
       class: `toast${options.error ? " toast--error" : ""}${stays ? " toast--stays" : ""}`,
       role: "status",
-      title: stays ? "Click to dismiss" : null,
+      title: stays ? t("Click to dismiss") : null,
       onclick: stays ? () => dismiss() : null,
     },
     el("span", { class: "toast__message", text: message }),
@@ -116,7 +117,7 @@ export function toast(message: string, options: ToastOptions = {}): () => void {
  */
 export function toastError(context: string, err: unknown): void {
   const detail = typeof err === "string" ? err : String(err);
-  toast(`${context}: ${detail}`, { error: true, duration: null });
+  toast(t("{context}: {detail}", { context, detail }), { error: true, duration: null });
 }
 
 /**

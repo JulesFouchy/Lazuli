@@ -15,6 +15,7 @@ import {
 } from "./api";
 import { whileBusy } from "./busy";
 import { daysBetween, formatRealWorld } from "./dates";
+import { t } from "./i18n";
 import { openModal } from "./modal";
 import { markdownInput, MARKDOWN_HINT_INLINE } from "./md-input";
 import { PROJECTS_LIVE_ANYWHERE } from "./platform";
@@ -44,7 +45,7 @@ export function openNewProjectDialog(
     singleLine: true,
     // A label, not an example: the example read as a suggestion of what kind
     // of thing a project is supposed to be.
-    placeholder: "Project name",
+    placeholder: t("Project name"),
     // Wrapped rather than passed: both are declared below this.
     onInput: () => refreshDestination(),
     onKeydown: (event) => {
@@ -69,7 +70,7 @@ export function openNewProjectDialog(
   const destination = el("p", { class: "hint" });
   const createButton = el("button", {
     class: "button button--primary",
-    text: "Create project",
+    text: t("Create project"),
   }) as HTMLButtonElement;
 
   /** The folder we last confirmed is free, or null while anything is wrong. */
@@ -85,8 +86,8 @@ export function openNewProjectDialog(
       target = null;
       createButton.disabled = true;
       destination.textContent = name
-        ? "Choose where to keep it."
-        : "Give the project a name.";
+        ? t("Choose where to keep it.")
+        : t("Give the project a name.");
       destination.classList.remove("hint--problem");
       return;
     }
@@ -97,7 +98,7 @@ export function openNewProjectDialog(
         if (request !== latestRequest) return;
         target = problem === null ? path : null;
         createButton.disabled = problem !== null;
-        destination.textContent = problem ?? `Creates ${path}`;
+        destination.textContent = problem ?? t("Creates {path}", { path });
         destination.classList.toggle("hint--problem", problem !== null);
       })
       .catch((err) => {
@@ -119,7 +120,7 @@ export function openNewProjectDialog(
   const browse = async () => {
     const chosen = await openDialog({
       directory: true,
-      title: "Where should the project folder go?",
+      title: t("Where should the project folder go?"),
       defaultPath: locationInput.value || (await defaultProjectsDir()),
     });
     if (typeof chosen !== "string") return;
@@ -141,7 +142,7 @@ export function openNewProjectDialog(
           await whileBusy(createProject(parent, name, dateInput.value, tab)),
         );
       } catch (err) {
-        toastError("Could not create the project", err);
+        toastError(t("Could not create the project"), err);
         createButton.disabled = false;
       }
     })();
@@ -150,14 +151,14 @@ export function openNewProjectDialog(
   createButton.addEventListener("click", create);
 
   openModal({
-    title: "New project",
+    title: t("New project"),
     body: el(
       "div",
       { class: "modal__body-inner" },
       el(
         "div",
         { class: "field" },
-        el("label", { text: "Name" }),
+        el("label", { text: t("Name") }),
         nameInput.node,
         el("p", { class: "hint", text: MARKDOWN_HINT_INLINE }),
       ),
@@ -165,14 +166,14 @@ export function openNewProjectDialog(
         ? el(
             "div",
             { class: "field" },
-            el("label", { text: "Location" }),
+            el("label", { text: t("Location") }),
             el(
               "div",
               { class: "row" },
               locationInput,
               el("button", {
                 class: "button",
-                text: "Browse…",
+                text: t("Browse…"),
                 onclick: () => void browse(),
               }),
             ),
@@ -181,13 +182,13 @@ export function openNewProjectDialog(
       el(
         "div",
         { class: "field" },
-        el("label", { text: "Start date" }),
+        el("label", { text: t("Start date") }),
         dateInput,
         el("p", {
           class: "hint",
           // The point of overriding it: the journal usually starts before the
           // day you got around to making the folder.
-          text: "Day 1. Set it back to the day the work really started.",
+          text: t("Day 1. Set it back to the day the work really started."),
         }),
       ),
       destination,
@@ -242,7 +243,7 @@ export function openStartDateEditor(project: Project): void {
       return;
     }
     if (project.entries.length === 0) {
-      effect.textContent = `Day 1 is ${formatRealWorld(start)}.`;
+      effect.textContent = t("Day 1 is {date}.", { date: formatRealWorld(start) });
       effect.classList.remove("hint--problem");
       return;
     }
@@ -256,10 +257,19 @@ export function openStartDateEditor(project: Project): void {
     ).length;
 
     effect.textContent =
-      `Your latest entry becomes Day ${daysBetween(start, latest.journal_date) + 1}.` +
+      t("Your latest entry becomes Day {day}.", {
+        day: daysBetween(start, latest.journal_date) + 1,
+      }) +
       (before > 0
-        ? ` ${before === 1 ? "1 entry falls" : `${before} entries fall`}` +
-          ` before this date, down to Day ${daysBetween(start, earliest.journal_date) + 1}.`
+        ? ` ${t(
+            before === 1
+              ? "1 entry falls before this date, down to Day {day}."
+              : "{count} entries fall before this date, down to Day {day}.",
+            {
+              count: before,
+              day: daysBetween(start, earliest.journal_date) + 1,
+            },
+          )}`
         : "");
     effect.classList.toggle("hint--problem", before > 0);
   };
@@ -268,24 +278,24 @@ export function openStartDateEditor(project: Project): void {
   dateInput.addEventListener("change", () => {
     if (!dateInput.value) return;
     void setStartDate(dateInput.value).catch((err) =>
-      toastError("Could not change the start date", err),
+      toastError(t("Could not change the start date"), err),
     );
   });
   describe();
 
   openModal({
-    title: "Start date",
+    title: t("Start date"),
     body: el(
       "div",
       { class: "modal__body-inner" },
       el(
         "div",
         { class: "field" },
-        el("label", { text: "Day 1" }),
+        el("label", { text: t("Day 1") }),
         dateInput,
         el("p", {
           class: "hint",
-          text: "A journal date: an entry written at 01:00 counts as the day before.",
+          text: t("A journal date: an entry written at 01:00 counts as the day before."),
         }),
       ),
       effect,

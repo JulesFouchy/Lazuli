@@ -1,5 +1,6 @@
 // The Appearance dialog: theme and accent colour.
 
+import { languageChoice, setLanguage, t, type LanguageChoice } from "./i18n";
 import { openModal } from "./modal";
 import {
   ACCENT_PRESETS,
@@ -23,9 +24,16 @@ import {
 import { el } from "./ui";
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+  { value: "system", label: t("System") },
+  { value: "light", label: t("Light") },
+  { value: "dark", label: t("Dark") },
+];
+
+/** Each language under its own name, so it can be found by who reads it. */
+const LANGUAGES: { value: LanguageChoice; label: string }[] = [
+  { value: "system", label: t("System") },
+  { value: "en", label: "English" },
+  { value: "fr", label: "Français" },
 ];
 
 /**
@@ -64,8 +72,8 @@ export function openAppearanceDialog(): void {
   const customGround = el("input", {
     class: "swatch swatch--custom",
     type: "color",
-    title: "The colour you mixed. Click to use it, and to change it",
-    "aria-label": "Custom background colour",
+    title: t("The colour you mixed. Click to use it, and to change it"),
+    "aria-label": t("Custom background colour"),
     // Not `preventDefault`: the OS picker opens on this same click, which is
     // the other half of what it is for.
     onclick: () => {
@@ -86,8 +94,8 @@ export function openAppearanceDialog(): void {
   const custom = el("input", {
     class: "swatch swatch--custom",
     type: "color",
-    title: "The colour you mixed. Click to use it, and to change it",
-    "aria-label": "Custom accent colour",
+    title: t("The colour you mixed. Click to use it, and to change it"),
+    "aria-label": t("Custom accent colour"),
     onclick: () => {
       fromWell.accent = true;
       setAccent(wellAccent);
@@ -147,6 +155,24 @@ export function openAppearanceDialog(): void {
     });
   };
 
+  const languageRow = el(
+    "div",
+    { class: "segmented" },
+    ...LANGUAGES.map(({ value, label }) =>
+      el("button", {
+        class: "segmented__option",
+        text: label,
+        "aria-pressed": String(languageChoice() === value),
+        onclick: (event: Event) => {
+          setLanguage(value);
+          for (const option of languageRow.children) {
+            option.setAttribute("aria-pressed", String(option === event.target));
+          }
+        },
+      }),
+    ),
+  );
+
   paint();
   const stop = onAppearanceChange(paint);
 
@@ -154,31 +180,37 @@ export function openAppearanceDialog(): void {
     el(
       "div",
       { class: "field" },
-      el("label", { text: "Theme" }),
+      el("label", { text: t("Theme") }),
       themeRow,
     ),
     el(
       "div",
       { class: "field" },
-      el("label", { text: "Background" }),
+      el("label", { text: t("Background") }),
       groundRow,
     ),
     el(
       "div",
       { class: "field" },
-      el("label", { text: "Accent" }),
+      el("label", { text: t("Accent") }),
       swatchRow,
       el(
         "div",
         { class: "appearance__preview" },
-        el("span", { class: "appearance__sample-date", text: "Day 12" }),
-        el("button", { class: "button button--primary", text: "New entry" }),
-        el("button", { class: "button", text: "Appearance…" }),
+        el("span", { class: "appearance__sample-date", text: t("Day {day}", { day: 12 }) }),
+        el("button", { class: "button button--primary", text: t("New entry") }),
+        el("button", { class: "button", text: t("Appearance…") }),
       ),
+    ),
+    el(
+      "div",
+      { class: "field" },
+      el("label", { text: t("Language") }),
+      languageRow,
     ),
   );
 
-  openModal({ title: "Appearance", body, onClose: stop });
+  openModal({ title: t("Appearance"), body, onClose: stop });
 }
 
 /**

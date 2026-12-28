@@ -8,6 +8,7 @@ import { importImageBytes, importImages, showSmall, trashImage } from "./api";
 import { cameraAvailable, openCamera, photoName, stopCamera } from "./camera";
 import { openContextMenu } from "./context-menu";
 import { fileStamp } from "./dates";
+import { t } from "./i18n";
 import { imageKey, isDeleting, markDeleting, unmarkDeleting } from "./pending";
 import { HAS_SYSTEM_PICTURES } from "./platform";
 import { el, toast, toastError } from "./ui";
@@ -49,7 +50,7 @@ export function renderImagePicker(options: PickerOptions): HTMLElement {
 
     const takePhoto = el("button", {
       class: "button camera__open",
-      text: "Take a photo…",
+      text: t("Take a photo…"),
       onclick: () =>
         void openCamera(zone, {
           entryId: options.entryId,
@@ -63,7 +64,7 @@ export function renderImagePicker(options: PickerOptions): HTMLElement {
     zone.replaceChildren(
       filenames.length > 0
         ? grid
-        : el("p", { class: "hint", text: "No images yet." }),
+        : el("p", { class: "hint", text: t("No images yet.") }),
       ...(HAS_SYSTEM_PICTURES
         ? [systemPictures(options)]
         : // Nothing to offer on a machine with no camera at all.
@@ -73,8 +74,8 @@ export function renderImagePicker(options: PickerOptions): HTMLElement {
       el("p", {
         class: "hint",
         text: HAS_SYSTEM_PICTURES
-          ? "Every image you add is kept."
-          : "Drop images here, or paste one — a file, a screenshot, or a copied path. Every image you add is kept.",
+          ? t("Every image you add is kept.")
+          : t("Drop images here, or paste one — a file, a screenshot, or a copied path. Every image you add is kept."),
       }),
     );
   };
@@ -92,12 +93,12 @@ function systemPictures(options: PickerOptions): HTMLElement {
     { class: "row picker__sources" },
     el("button", {
       class: "button",
-      text: "Take a photo…",
+      text: t("Take a photo…"),
       onclick: () => askForPictures(options, { capture: "environment" }),
     }),
     el("button", {
       class: "button",
-      text: "Choose from gallery…",
+      text: t("Choose from gallery…"),
       onclick: () => askForPictures(options, { multiple: "" }),
     }),
   );
@@ -136,7 +137,9 @@ function thumbnail(filename: string, options: PickerOptions): HTMLElement {
     "button",
     {
       class: isChosen ? "thumb thumb--chosen" : "thumb",
-      title: isChosen ? `${filename} (chosen)` : `${filename} — click to choose`,
+      title: t(isChosen ? "{name} (chosen)" : "{name} — click to choose", {
+        name: filename,
+      }),
       onclick: () => options.onChoose(isChosen ? null : filename),
       // Delete is on the menu rather than on a cross in the corner: the cross
       // sat on top of the picture it was about, a few pixels from the click
@@ -144,7 +147,7 @@ function thumbnail(filename: string, options: PickerOptions): HTMLElement {
       oncontextmenu: (event: Event) =>
         openContextMenu(event as MouseEvent, [
           {
-            label: "Delete image",
+            label: t("Delete image"),
             danger: true,
             run: () => void deleteImage(filename, options),
           },
@@ -179,7 +182,7 @@ async function deleteImage(
   const deleted = trashImage(options.entryId, filename).then(
     () => true,
     (err) => {
-      toastError(`Could not delete ${filename}`, err);
+      toastError(t("Could not delete {name}", { name: filename }), err);
       return false;
     },
   );
@@ -290,10 +293,10 @@ async function addFile(
 ): Promise<void> {
   try {
     const saved = await importImageBytes(options.entryId, filename, file);
-    toast(`Added ${saved}`);
+    toast(t("Added {name}", { name: saved }));
     options.onChanged();
   } catch (err) {
-    toastError("Could not add that image", err);
+    toastError(t("Could not add that image"), err);
   }
 }
 
@@ -305,17 +308,22 @@ export async function addDroppedPaths(
   try {
     const saved = await importImages(entryId, paths);
     if (saved.length === 0) {
-      toast("Nothing added: those files are not images Lazuli can show.");
+      toast(t("Nothing added: those files are not images Lazuli can show."));
       return;
     }
     // Names can differ from the originals when something already had them.
     const renamed = saved.filter((name, index) => !paths[index]?.endsWith(name));
     toast(
       renamed.length > 0
-        ? `Added ${saved.length}, one as ${renamed[0]}`
-        : `Added ${saved.length} image${saved.length === 1 ? "" : "s"}`,
+        ? t("Added {count}, one as {name}", {
+            count: saved.length,
+            name: renamed[0],
+          })
+        : saved.length === 1
+          ? t("Added 1 image")
+          : t("Added {count} images", { count: saved.length }),
     );
   } catch (err) {
-    toastError("Could not add those images", err);
+    toastError(t("Could not add those images"), err);
   }
 }

@@ -4,6 +4,7 @@
 // reach. The answer comes from `StorageAccess.kt`, which puts this object on
 // the page before it loads.
 
+import { t } from "./i18n";
 import { el } from "./ui";
 
 interface StorageBridge {
@@ -26,16 +27,16 @@ export function storageRequest(onGranted: () => void): HTMLElement {
   return el(
     "div",
     { class: "launch storage-request" },
-    el("h1", { text: "Where your projects live" }),
+    el("h1", { text: t("Where your projects live") }),
     el("p", {
-      text: "Lazuli keeps each project as a plain folder in Documents/Lazuli, where you can browse it, back it up, or sync it with your computer.",
+      text: t("Lazuli keeps each project as a plain folder in Documents/Lazuli, where you can browse it, back it up, or sync it with your computer."),
     }),
     el("p", {
-      text: "Android asks for “All files access” before it lets an app do that. Lazuli only uses its own folder.",
+      text: t("Android asks for “All files access” before it lets an app do that. Lazuli only uses its own folder."),
     }),
     el("button", {
       class: "button button--primary",
-      text: "Allow access…",
+      text: t("Allow access…"),
       onclick: () => (storageGranted() ? onGranted() : bridge?.request()),
     }),
   );

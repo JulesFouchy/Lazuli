@@ -10,6 +10,7 @@ import {
   toggleDateFormat,
 } from "./dates";
 import { openContextMenu } from "./context-menu";
+import { t } from "./i18n";
 import { plainText, renderBlocks } from "./markdown";
 import { entryKey, isDeleting } from "./pending";
 import { authorAvatar } from "./profile";
@@ -58,7 +59,7 @@ export function renderTimeline(
     container.append(
       el("p", {
         class: "empty",
-        text: "No entries yet. Add the first one to start the timeline.",
+        text: t("No entries yet. Add the first one to start the timeline."),
       }),
     );
     return container;
@@ -120,7 +121,7 @@ function authorLabel(project: Project, entry: Entry): HTMLElement | false {
   if (!who) return false;
   return el(
     "span",
-    { class: "card__author", title: "Who wrote this" },
+    { class: "card__author", title: t("Who wrote this") },
     authorAvatar(
       who.avatar &&
         entry.author &&
@@ -156,8 +157,8 @@ function conflictChoice(entry: Entry, handlers: TimelineHandlers): HTMLElement {
       class: "conflict__why",
       text:
         conflict.kind === "markers"
-          ? "This entry came back from a merge in two versions. Keep one."
-          : "Two copies of this entry arrived. Keep one.",
+          ? t("This entry came back from a merge in two versions. Keep one.")
+          : t("Two copies of this entry arrived. Keep one."),
     }),
     ...conflict.versions.map((version, index) =>
       el(
@@ -166,18 +167,18 @@ function conflictChoice(entry: Entry, handlers: TimelineHandlers): HTMLElement {
         el("div", { class: "conflict__label", text: version.label }),
         el("div", {
           class: version.text ? "conflict__text" : "conflict__text conflict__text--empty",
-          text: version.text || "No note",
+          text: version.text || t("No note"),
         }),
         el("button", {
           class: "button",
-          text: "Keep this one",
+          text: t("Keep this one"),
           onclick: () => handlers.resolveConflict(entry, index),
         }),
       ),
     ),
     el("p", {
       class: "hint",
-      text: "The one you do not keep goes to the project's trash, not away.",
+      text: t("The one you do not keep goes to the project's trash, not away."),
     }),
   );
 }
@@ -203,7 +204,7 @@ function entryCard(
       oncontextmenu: (event: Event) =>
         openContextMenu(event as MouseEvent, [
           {
-            label: "Delete entry",
+            label: t("Delete entry"),
             danger: true,
             run: () => handlers.deleteEntry(entry),
           },
@@ -224,7 +225,7 @@ function entryCard(
       el(
         "div",
         { class: entry.text ? "card__text" : "card__text card__text--empty" },
-        entry.text ? renderBlocks(entry.text) : "No note yet",
+        entry.text ? renderBlocks(entry.text) : t("No note yet"),
       ),
     // In place of the note, because the whole question is which note this is.
     !!entry.conflict && conflictChoice(entry, handlers),
@@ -239,7 +240,7 @@ function entryCard(
             class: "card__image",
             // The note without its markers: an `alt` is read aloud, and nobody
             // wants to hear the asterisks.
-            alt: plainText(entry.text) || "Entry illustration",
+            alt: plainText(entry.text) || t("Entry illustration"),
             // Thousands of photos would otherwise all decode at once; the
             // browser skips the offscreen ones.
             loading: "lazy",
@@ -269,7 +270,9 @@ function entryCard(
 export function dateToggle(entry: Entry): HTMLElement {
   return el("button", {
     class: "date-toggle",
-    title: `${formatDateAlternate(entry.journal_date, entry.day_number)} — click to switch every date`,
+    title: t("{date} — click to switch every date", {
+      date: formatDateAlternate(entry.journal_date, entry.day_number),
+    }),
     text: formatDate(entry.journal_date, entry.day_number),
     onclick: (event: Event) => {
       event.stopPropagation();

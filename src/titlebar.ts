@@ -11,13 +11,14 @@
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
+import { t } from "./i18n";
 import { el, toastError } from "./ui";
 
 const appWindow = getCurrentWindow();
 
 /** Build the bar and put it on the page. Called once, at startup. */
 export function startTitlebar(): void {
-  const maximise = control("Maximise", "maximise", () =>
+  const maximise = control("Maximise", "Could not maximise the window", "maximise", () =>
     appWindow.toggleMaximize(),
   );
 
@@ -33,9 +34,9 @@ export function startTitlebar(): void {
     el(
       "div",
       { class: "titlebar__controls" },
-      control("Minimise", "minimise", () => appWindow.minimize()),
+      control("Minimise", "Could not minimise the window", "minimise", () => appWindow.minimize()),
       maximise,
-      control("Close", "close", () => appWindow.close(), true),
+      control("Close", "Could not close the window", "close", () => appWindow.close(), true),
     ),
   );
 
@@ -47,14 +48,15 @@ export function startTitlebar(): void {
   const followMaximised = () =>
     void appWindow.isMaximized().then((maximised) => {
       maximise.classList.toggle("titlebar__control--restore", maximised);
-      maximise.title = maximised ? "Restore" : "Maximise";
+      maximise.title = t(maximised ? "Restore" : "Maximise");
     });
   followMaximised();
   void appWindow.onResized(followMaximised);
 }
 
 function control(
-  label: string,
+  label: "Maximise" | "Minimise" | "Close",
+  failure: Parameters<typeof t>[0],
   glyph: string,
   run: () => Promise<void>,
   danger = false,
@@ -63,11 +65,11 @@ function control(
     "button",
     {
       class: `titlebar__control titlebar__control--${glyph}${danger ? " titlebar__control--danger" : ""}`,
-      title: label,
-      "aria-label": label,
+      title: t(label),
+      "aria-label": t(label),
       onclick: () =>
         void run().catch((err) =>
-          toastError(`Could not ${label.toLowerCase()} the window`, err),
+          toastError(t(failure), err),
         ),
     },
     el("span", { class: "titlebar__glyph" }),

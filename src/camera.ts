@@ -8,6 +8,7 @@
 
 import { importImageBytes } from "./api";
 import { fileStamp } from "./dates";
+import { t } from "./i18n";
 import { el, focusWhenActive, toast, toastError } from "./ui";
 
 /**
@@ -49,7 +50,7 @@ export async function openCamera(
   options: CameraOptions,
 ): Promise<void> {
   stopCamera();
-  const asking = el("p", { class: "hint", text: "Waiting for the camera…" });
+  const asking = el("p", { class: "hint", text: t("Waiting for the camera…") });
   host.replaceChildren(asking);
 
   let stream: MediaStream;
@@ -85,7 +86,7 @@ export async function openCamera(
 
   const shutter = el("button", {
     class: "button button--primary",
-    text: "Take photo",
+    text: t("Take photo"),
     onclick: () => void capture(video, options, close),
   });
 
@@ -97,7 +98,7 @@ export async function openCamera(
       "div",
       { class: "camera__actions" },
       shutter,
-      el("button", { class: "button", text: "Cancel", onclick: close }),
+      el("button", { class: "button", text: t("Cancel"), onclick: close }),
       // Only worth a button when there is somewhere to switch to. The labels
       // that would let it name the cameras are only readable once one of them
       // has been granted, which is why this is asked for after the stream.
@@ -147,7 +148,7 @@ async function switchButton(
 
   return el("button", {
     class: "button",
-    text: "Switch camera",
+    text: t("Switch camera"),
     onclick: () => {
       const at = cameras.findIndex((c) => c.deviceId === currentDevice());
       preferredDevice =
@@ -177,7 +178,7 @@ async function capture(
   const width = video.videoWidth;
   const height = video.videoHeight;
   if (width === 0 || height === 0) {
-    toast("The camera has not started yet — try again in a moment.");
+    toast(t("The camera has not started yet — try again in a moment."));
     return;
   }
 
@@ -186,7 +187,7 @@ async function capture(
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) {
-    toast("This machine cannot draw the photo.", { error: true });
+    toast(t("This machine cannot draw the photo."), { error: true });
     close();
     return;
   }
@@ -204,16 +205,16 @@ async function capture(
     canvas.toBlob(resolve, "image/jpeg", 0.92),
   );
   if (!blob) {
-    toast("The photo could not be encoded.", { error: true, duration: null });
+    toast(t("The photo could not be encoded."), { error: true, duration: null });
     return;
   }
 
   try {
     const saved = await importImageBytes(options.entryId, photoName(), blob);
-    toast(`Added ${saved}`);
+    toast(t("Added {name}", { name: saved }));
     options.onChanged();
   } catch (err) {
-    toastError("Could not save the photo", err);
+    toastError(t("Could not save the photo"), err);
   }
 }
 
@@ -226,10 +227,10 @@ export function photoName(): string {
 function cameraProblem(err: unknown): string {
   const name = err instanceof Error ? err.name : "";
   if (name === "NotAllowedError")
-    return "Lazuli was not allowed to use the camera. Windows and the app both have to permit it.";
+    return t("Lazuli was not allowed to use the camera. Windows and the app both have to permit it.");
   if (name === "NotFoundError" || name === "OverconstrainedError")
-    return "No camera was found on this machine.";
+    return t("No camera was found on this machine.");
   if (name === "NotReadableError")
-    return "The camera is already in use by another app.";
-  return `The camera could not be started: ${String(err)}`;
+    return t("The camera is already in use by another app.");
+  return t("The camera could not be started: {error}", { error: String(err) });
 }

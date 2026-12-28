@@ -11,6 +11,7 @@ pub mod commands;
 pub mod conflicts;
 pub mod dates;
 pub mod keys;
+pub mod lang;
 pub mod library;
 pub mod model;
 pub mod paths;
@@ -118,6 +119,7 @@ pub fn run() {
             commands::my_name_here,
             commands::unclaimed_authors,
             commands::claim_author,
+            lang::set_language,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lazuli");

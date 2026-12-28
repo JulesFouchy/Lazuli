@@ -9,6 +9,7 @@
 import type { Entry, Project } from "./api";
 import { assetUrl } from "./api";
 import { onDateFormatChange } from "./dates";
+import { t } from "./i18n";
 import { plainText, renderBlocks } from "./markdown";
 import { closeModal, openModal } from "./modal";
 import { dateToggle } from "./timeline";
@@ -143,7 +144,7 @@ function draw(options: { reset?: boolean } = {}): void {
     viewer.shown = "gone";
     viewer.zoomed = false;
     stage.replaceChildren(
-      el("p", { class: "empty", text: "This entry is gone." }),
+      el("p", { class: "empty", text: t("This entry is gone.") }),
     );
     caption.replaceChildren();
     applyTransform();
@@ -164,7 +165,7 @@ function draw(options: { reset?: boolean } = {}): void {
             entry.id,
             entry.image,
           ),
-          alt: plainText(entry.text) || "Entry illustration",
+          alt: plainText(entry.text) || t("Entry illustration"),
           // Until it has loaded there is no `naturalWidth`, and so no
           // rectangle to give it; this is the first moment there is one.
           onload: () => applyTransform(),
@@ -172,7 +173,7 @@ function draw(options: { reset?: boolean } = {}): void {
       : null;
     stage.replaceChildren(
       viewer.image ??
-        el("div", { class: "viewer__placeholder", text: "No image chosen" }),
+        el("div", { class: "viewer__placeholder", text: t("No image chosen") }),
     );
   }
 
@@ -203,7 +204,7 @@ function drawCaption(entry: Entry): void {
             ? "viewer__text"
             : "viewer__text viewer__text--empty",
         },
-        entry.text ? renderBlocks(entry.text) : "No note yet",
+        entry.text ? renderBlocks(entry.text) : t("No note yet"),
       ),
     ),
   );

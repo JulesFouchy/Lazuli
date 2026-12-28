@@ -13,6 +13,7 @@ import {
   setMyName,
   setMyNameHere,
 } from "./api";
+import { t } from "./i18n";
 import { openModal } from "./modal";
 import { el, toastError } from "./ui";
 
@@ -62,8 +63,8 @@ export function profileButton(projectName: string | null = null): HTMLElement {
 
 function paintButton(button: HTMLElement): void {
   const label = known
-    ? `${known.name} — your name and picture`
-    : "Your name and picture";
+    ? t("{name} — your name and picture", { name: known.name })
+    : t("Your name and picture");
   button.title = label;
   button.setAttribute("aria-label", label);
   button.replaceChildren(avatarContents(known?.avatar ?? null, known?.name ?? ""));
@@ -101,7 +102,7 @@ export function authorAvatar(source: string | null, name: string): HTMLElement {
  */
 export function openProfileDialog(projectName: string | null = null): void {
   openModal({
-    title: "You",
+    title: t("You"),
     body: dialogBody(projectName),
     onClose: () => {
       repaintDialog = null;
@@ -118,12 +119,12 @@ export function openProfileDialog(projectName: string | null = null): void {
 
 function dialogBody(projectName: string | null): HTMLElement {
   const picture = el("div", { class: "avatar avatar--large" });
-  const remove = el("button", { class: "button button--ghost", text: "Remove picture" });
+  const remove = el("button", { class: "button button--ghost", text: t("Remove picture") });
 
   const nameField = el("input", {
     class: "input",
     type: "text",
-    placeholder: "Your name",
+    placeholder: t("Your name"),
     value: known?.name ?? "",
   }) as HTMLInputElement;
 
@@ -161,7 +162,7 @@ function dialogBody(projectName: string | null): HTMLElement {
   // open project each time.
   nameField.addEventListener("blur", () => {
     if (nameField.value.trim() === (known?.name ?? "")) return;
-    void apply(setMyName(nameField.value), "Could not change your name");
+    void apply(setMyName(nameField.value), t("Could not change your name"));
   });
   nameField.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -171,7 +172,7 @@ function dialogBody(projectName: string | null): HTMLElement {
   });
 
   remove.onclick = () =>
-    void apply(clearMyAvatar(), "Could not remove the picture");
+    void apply(clearMyAvatar(), t("Could not remove the picture"));
 
   file.addEventListener("change", () => {
     const chosen = file.files?.[0];
@@ -180,7 +181,7 @@ function dialogBody(projectName: string | null): HTMLElement {
     void chosen.arrayBuffer().then((buffer) =>
       apply(
         setMyAvatar(chosen.name, new Uint8Array(buffer)),
-        "Could not use that picture",
+        t("Could not use that picture"),
       ),
     );
   });
@@ -197,16 +198,16 @@ function dialogBody(projectName: string | null): HTMLElement {
         "button",
         {
           class: "profile__picture",
-          title: "Choose a picture",
+          title: t("Choose a picture"),
           onclick: () => file.click(),
         },
         picture,
-        el("span", { class: "profile__change", text: "Change" }),
+        el("span", { class: "profile__change", text: t("Change") }),
       ),
       el(
         "div",
         { class: "profile__fields" },
-        el("div", { class: "field" }, el("label", { text: "Name" }), nameField),
+        el("div", { class: "field" }, el("label", { text: t("Name") }), nameField),
         remove,
       ),
     ),
@@ -214,9 +215,7 @@ function dialogBody(projectName: string | null): HTMLElement {
     el("p", {
       class: "hint",
       text:
-        "Your name and picture are yours rather than any project's. They are " +
-        "copied into each project you write in, so whoever else opens it can " +
-        "see who wrote what — and a project only you write in shows neither.",
+        t("Your name and picture are yours rather than any project's. They are copied into each project you write in, so whoever else opens it can see who wrote what — and a project only you write in shows neither."),
     }),
     projectName === null ? null : nameHereField(projectName),
   );
@@ -233,7 +232,7 @@ function nameHereField(projectName: string): HTMLElement {
   const field = el("input", {
     class: "input",
     type: "text",
-    placeholder: known?.name ?? "Your name",
+    placeholder: known?.name ?? t("Your name"),
   }) as HTMLInputElement;
   let saved = "";
   void myNameHere()
@@ -250,7 +249,7 @@ function nameHereField(projectName: string): HTMLElement {
       .then(() => {
         saved = name;
       })
-      .catch((err) => toastError("Could not change how you appear here", err));
+      .catch((err) => toastError(t("Could not change how you appear here"), err));
   });
   field.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -262,11 +261,11 @@ function nameHereField(projectName: string): HTMLElement {
   return el(
     "div",
     { class: "field" },
-    el("label", { text: `In ${projectName}` }),
+    el("label", { text: t("In {project}", { project: projectName }) }),
     field,
     el("p", {
       class: "hint",
-      text: "Left empty, your own name shows. Filled in, it is used in this project and nowhere else.",
+      text: t("Left empty, your own name shows. Filled in, it is used in this project and nowhere else."),
     }),
   );
 }

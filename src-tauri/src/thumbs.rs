@@ -33,10 +33,12 @@
 //! make its own.
 
 use anyhow::{Context, Result};
+use image::{DynamicImage, ImageDecoder, ImageReader};
 use std::collections::HashSet;
 use std::fs;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::atomic;
 use crate::model::is_image;
@@ -57,6 +59,10 @@ const LONG_EDGE: u32 = 880;
 /// JPEG quality: high enough to look no worse at the size it is shown, low
 /// enough to be a small fraction of the original.
 const QUALITY: u8 = 82;
+
+/// When, since 1970, thumbnails began to be turned the way their photo was held. One made
+/// before that may be lying on its side, and is made again.
+const UPRIGHT_SINCE: Duration = Duration::from_secs(1_798_450_284);
 
 /// Where `image`'s thumbnail goes, given the project it is in.
 ///
@@ -95,7 +101,8 @@ fn is_current(image: &Path, thumbnail: &Path) -> bool {
     let Ok(made) = modified(thumbnail) else {
         return false;
     };
-    modified(image).is_ok_and(|source| made >= source)
+    made >= UNIX_EPOCH + UPRIGHT_SINCE
+        && modified(image).is_ok_and(|source| made >= source)
 }
 
 fn modified(path: &Path) -> std::io::Result<SystemTime> {
@@ -104,7 +111,16 @@ fn modified(path: &Path) -> std::io::Result<SystemTime> {
 
 /// Decode, downscale and write one thumbnail.
 fn write_thumbnail(destination: &Path, bytes: &[u8]) -> Result<()> {
-    let source = image::load_from_memory(bytes).context("decoding the image")?;
+    let mut decoder = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .context("recognising the image")?
+        .into_decoder()
+        .context("decoding the image")?;
+    // A phone stores a photo as its sensor saw it and notes which way up it was
+    // held. The note does not survive the re-encoding, so it is acted on here.
+    let orientation = decoder.orientation().context("reading the orientation")?;
+    let mut source = DynamicImage::from_decoder(decoder).context("decoding the image")?;
+    source.apply_orientation(orientation);
 
     // `thumbnail` scales *up* as readily as down, and a small picture blown up
     // to the long edge would be a thumbnail larger than its own original in
@@ -280,6 +296,27 @@ mod tests {
         // picture — a synthetic gradient is a case where a PNG of the original
         // beats a JPEG of the smaller copy — and the saving that matters is a
         // real photograph's, which the manual check measures.
+    }
+
+    #[test]
+    fn a_photo_taken_with_the_phone_upright_stays_upright() {
+        let dir = TempDir::new("thumb-orientation");
+        let image = dir.0.join("cover").join("photo.jpg");
+        let mut jpeg = Vec::new();
+        image::RgbImage::new(40, 20)
+            .write_with_encoder(image::codecs::jpeg::JpegEncoder::new(&mut jpeg))
+            .expect("should encode");
+        // An Exif block straight after the start marker, holding one tag:
+        // orientation 6, "turn a quarter clockwise to see it".
+        let exif = b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        jpeg.splice(2..2, exif.iter().copied());
+        fs::create_dir_all(image.parent().expect("has a parent")).expect("should create");
+        fs::write(&image, &jpeg).expect("should write");
+
+        assert!(build_one(&dir.0, &image));
+
+        let made = image::open(path_for(&dir.0, &image).expect("inside")).expect("should read");
+        assert_eq!((made.width(), made.height()), (20, 40));
     }
 
     #[test]

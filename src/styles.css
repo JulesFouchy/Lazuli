@@ -447,6 +447,15 @@ input {
   border-color: var(--accent-hover);
 }
 
+.button--icon {
+  padding: 8px;
+}
+
+.button--icon svg {
+  width: 20px;
+  height: 20px;
+}
+
 .button--ghost {
   background: none;
   border-color: transparent;
@@ -597,6 +606,7 @@ input {
 
 .launch__actions {
   display: flex;
+  align-items: center;
   gap: 10px;
   margin-bottom: 44px;
 }
@@ -1698,6 +1708,7 @@ body.dragging * {
   border-radius: var(--radius);
   background: var(--bg-sunken);
   border: 1px solid var(--line);
+  flex-wrap: wrap;
 }
 
 .appearance__sample-date {
@@ -1705,6 +1716,7 @@ body.dragging * {
   font-size: 13px;
   font-weight: 700;
   color: var(--accent-text);
+  white-space: nowrap;
 }
 
 /* --- image picker -------------------------------------------------------- */
@@ -2037,6 +2049,14 @@ body.dragging * {
 
   .timeline {
     padding: 20px 16px 96px;
+  }
+
+  .timeline__toolbar {
+    gap: 2px;
+  }
+
+  .timeline__toolbar .button--ghost {
+    padding: 8px;
   }
 
   /* A third of a phone screen is too much to spend on the cover before the

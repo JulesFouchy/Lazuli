@@ -8,14 +8,16 @@
 import type { TrashedItem } from "./api";
 import { restoreTrashed, trashContents } from "./api";
 import { formatRealWorld } from "./dates";
+import { t } from "./i18n";
 import { plainText } from "./markdown";
 import { openModal, replaceModalBody } from "./modal";
+import { HAS_RECYCLE_BIN } from "./platform";
 import { el, toastError } from "./ui";
 
 export function openTrashDialog(): void {
   openModal({
-    title: "Trash",
-    body: el("p", { class: "empty", text: "Reading…" }),
+    title: t("Trash"),
+    body: el("p", { class: "empty", text: t("Reading…") }),
   });
   void refresh();
 }
@@ -24,7 +26,7 @@ async function refresh(): Promise<void> {
   try {
     replaceModalBody(body(await trashContents()));
   } catch (err) {
-    toastError("Could not read the trash", err);
+    toastError(t("Could not read the trash"), err);
   }
 }
 
@@ -32,7 +34,7 @@ function body(items: TrashedItem[]): HTMLElement {
   if (items.length === 0) {
     return el("p", {
       class: "empty",
-      text: "Nothing deleted. What you delete waits here for thirty days.",
+      text: t("Nothing deleted. What you delete waits here for thirty days."),
     });
   }
   return el(
@@ -41,8 +43,11 @@ function body(items: TrashedItem[]): HTMLElement {
     el("p", {
       class: "hint",
       text:
-        "Deleted things wait here for thirty days, then go to the Recycle Bin. " +
-        "The folder is in your project, so you can also dig through it yourself.",
+        t(
+          HAS_RECYCLE_BIN
+            ? "Deleted things wait here for thirty days, then go to the Recycle Bin. The folder is in your project, so you can also dig through it yourself."
+            : "Deleted things wait here for thirty days, then are gone for good. The folder is in your project, so you can also dig through it yourself.",
+        ),
     }),
     el("ul", { class: "trash" }, ...items.map(row)),
   );
@@ -61,13 +66,13 @@ function row(item: TrashedItem): HTMLElement {
     item.restorable
       ? el("button", {
           class: "button button--ghost",
-          text: "Put back",
+          text: t("Put back"),
           onclick: () => void putBack(item),
         })
       : // Nothing to offer: the contents are in the Recycle Bin now, and the
         // record left behind is only what stops another machine putting the
         // entry back when it next syncs.
-        el("span", { class: "trash__gone", text: "In the Recycle Bin" }),
+        el("span", { class: "trash__gone", text: t(HAS_RECYCLE_BIN ? "In the Recycle Bin" : "Gone for good") }),
   );
 }
 
@@ -75,7 +80,7 @@ async function putBack(item: TrashedItem): Promise<void> {
   try {
     await restoreTrashed(item.id);
   } catch (err) {
-    toastError("Could not put it back", err);
+    toastError(t("Could not put it back"), err);
   }
   // Whether or not it worked: a failure usually means it is already gone, and
   // the re-read is what takes the row away.
@@ -106,12 +111,20 @@ function nameOf(item: TrashedItem): string {
 function describe(item: TrashedItem): string {
   const days = daysSince(item.marker.deleted);
   const when =
-    days <= 0 ? "Deleted today" : days === 1 ? "Deleted yesterday" : `Deleted ${days} days ago`;
+    days <= 0
+      ? t("Deleted today")
+      : days === 1
+        ? t("Deleted yesterday")
+        : t("Deleted {days} days ago", { days });
   if (!item.restorable) return when;
   const left = 30 - days;
-  if (left <= 0) return `${when} · going to the Recycle Bin`;
-  if (left === 1) return `${when} · 1 day left`;
-  return `${when} · ${left} days left`;
+  const next =
+    left > 1
+      ? t("{days} days left", { days: left })
+      : left === 1
+        ? t("1 day left")
+        : t(HAS_RECYCLE_BIN ? "going to the Recycle Bin" : "about to go for good");
+  return `${when} · ${next}`;
 }
 
 function daysSince(when: string): number {
