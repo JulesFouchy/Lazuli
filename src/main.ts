@@ -435,16 +435,14 @@ function banner(project: Project): HTMLElement {
       onclick: () => openHere({ kind: "cover" }),
     },
     cover
-      ? showSmall(
-          el("img", {
-            class: "banner__image",
-            alt: plainText(project.meta.name),
-            decoding: "async",
-          }) as HTMLImageElement,
-          project.root,
-          "cover",
-          cover,
-        )
+      ? // The picture itself: the banner is as wide as the window, which is
+        // well past the size of a thumbnail.
+        el("img", {
+          class: "banner__image",
+          alt: plainText(project.meta.name),
+          decoding: "async",
+          src: assetUrl(project.root, "cover", cover),
+        })
       : null,
     // Only on an empty banner, where there is nothing to say it can hold a
     // picture: the name is the one piece of text that goes over a photograph.
