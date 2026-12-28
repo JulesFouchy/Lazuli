@@ -128,8 +128,8 @@ pub struct Entry {
     pub day_number: i64,
     /// Who wrote it, or `None` for an entry from before authors were recorded.
     ///
-    /// The UI shows it only when a project holds more than one author, so a
-    /// solo journal reads exactly as it always has.
+    /// The UI shows it only when a project's entries are by more than one
+    /// author, so a solo journal reads exactly as it always has.
     pub author: Option<String>,
     /// Set when the entry arrived in more than one version and one has to be
     /// chosen. `None` for every ordinary entry, which is nearly all of them.
@@ -145,11 +145,11 @@ pub struct Project {
     pub entries: Vec<Entry>,
     /// Every file in `cover/`, sorted.
     pub cover_images: Vec<String>,
-    /// Who has written in this project, by author id.
+    /// Every author with a record in this project, by id: what an entry's
+    /// `author` is looked up in.
     ///
-    /// Sent whole rather than a name per entry, because the UI's question is
-    /// "does this project have more than one author" before it is "who wrote
-    /// this one": a solo journal shows no names at all.
+    /// Not a count of who writes here. A record can belong to somebody with no
+    /// entry on the timeline, so whether to show names is asked of the entries.
     pub authors: HashMap<String, authors::Profile>,
 }
 

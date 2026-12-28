@@ -65,6 +65,7 @@ export function renderTimeline(
     else days.push([entry]);
   }
 
+  const showAuthors = hasSeveralAuthors(entries);
   const pieces: HTMLElement[] = [];
   days.forEach((day, index) => {
     if (index > 0) {
@@ -74,7 +75,7 @@ export function renderTimeline(
         ),
       );
     }
-    pieces.push(daySection(project, day, handlers));
+    pieces.push(daySection(project, day, showAuthors, handlers));
   });
 
   // How long since the latest entry. One written today sits against the card,
@@ -137,12 +138,13 @@ function todayCard(
 function daySection(
   project: Project,
   entries: Entry[],
+  showAuthors: boolean,
   handlers: TimelineHandlers,
 ): HTMLElement {
   const sortable =
     entries.length > 1 && !entries.some((entry) => entry.conflict);
   const cards = entries.map((entry) => {
-    const card = entryCard(project, entry, handlers);
+    const card = entryCard(project, entry, showAuthors, handlers);
     if (sortable) {
       card.addEventListener("pointerdown", (event) =>
         handlers.dragEntry(event, card),
@@ -175,17 +177,31 @@ function gapConnector(days: number): HTMLElement {
 }
 
 /**
- * Who wrote this one, shown only when the project has more than one author.
+ * Whether these entries are by more than one person, which is when each card
+ * says who wrote it.
  *
  * A journal one person keeps is not a list of who did what, and a name on every
  * card of it would be noise the whole way down. The moment somebody else writes
  * here it stops being noise and starts being the point.
  *
+ * Asked of the entries and not of `project.authors`: a record there can belong
+ * to somebody who only changed their name with the project open, and it outlives
+ * the last entry they wrote.
+ */
+function hasSeveralAuthors(entries: Entry[]): boolean {
+  const authors = new Set(entries.map((entry) => entry.author));
+  // An entry from before authors were recorded says nothing about who wrote it.
+  authors.delete(null);
+  return authors.size > 1;
+}
+
+/**
+ * Who wrote this one.
+ *
  * An entry with no author is one written before authors were recorded, and it
  * is left unlabelled rather than guessed at.
  */
 function authorLabel(project: Project, entry: Entry): HTMLElement | false {
-  if (Object.keys(project.authors).length < 2) return false;
   const who = entry.author ? project.authors[entry.author] : undefined;
   if (!who) return false;
   return el(
@@ -255,6 +271,7 @@ function conflictChoice(entry: Entry, handlers: TimelineHandlers): HTMLElement {
 function entryCard(
   project: Project,
   entry: Entry,
+  showAuthors: boolean,
   handlers: TimelineHandlers,
 ): HTMLElement {
   const card = el(
@@ -285,7 +302,7 @@ function entryCard(
       "header",
       { class: "card__head" },
       dateToggle(entry),
-      authorLabel(project, entry),
+      showAuthors && authorLabel(project, entry),
     ),
     // A `div` and not a `p`: the note can hold a heading or a list, and a
     // paragraph cannot legally contain either — the browser would close the

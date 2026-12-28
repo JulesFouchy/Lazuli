@@ -39,7 +39,8 @@ export interface Entry {
    * Who wrote it, as an author id to look up in the project's `authors`.
    *
    * Null for an entry from before authors were recorded. Shown only when a
-   * project has more than one author, so a solo journal reads as it always has.
+   * project's entries are by more than one author, so a solo journal reads as it
+   * always has.
    */
   author: string | null;
   /**
@@ -141,7 +142,10 @@ export interface Project {
   /** Oldest first. */
   entries: Entry[];
   cover_images: string[];
-  /** Everyone who has written here, by author id. */
+  /**
+   * Every author with a record here, by id. Not all of them need have an entry
+   * on the timeline.
+   */
   authors: Record<string, AuthorProfile>;
 }
 
