@@ -20,7 +20,7 @@ Each version's section becomes the release notes verbatim, so write it before cu
 - **Lazuli speaks French.** It follows the language of your system, and Settings has a choice between the two.
 - **Drag the entries of a day into the order you want.** Press on a card that shares its day with another and move it up or down. The order is saved in the entries themselves, so it follows the project everywhere. An entry you move to another date goes to the end of that day.
 - **Bold, italic, code and strikethrough have shortcuts**: Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X, on the selection or the word the caret is in, in every field that takes Markdown. The same shortcut takes it off again.
-- **A project starts with its first entry.** There is no start date to set any more, so Day 1 is always the day of the earliest entry, and in a project whose start date was another day the day numbers shift to match.
+- **A project starts with its first entry.** There is no start date to set any more, so Day 1 is always the day of the earliest entry, and in a project whose start date was another day the day numbers shift to match. Lazuli 0.4.0 and older cannot open a project created from this version on.
 - **The banner is only the project's name.** The start date and the number of entries are gone from it, and with them the small text that was hard to read over a photograph.
 - **Tabs are gone.** The projects list is one list again. Projects you had filed under other tabs follow those of the first one, in the same order, and none is lost.
 - **The trash shows the pictures**, not only their names: a deleted image, or the chosen image of a deleted entry.

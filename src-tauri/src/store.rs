@@ -15,7 +15,6 @@ use std::time::SystemTime;
 use crate::atomic;
 use crate::authors;
 use crate::conflicts;
-use crate::dates;
 use crate::lang::say;
 use crate::model::{
     is_image, DateFormat, Entry, EntryFrontmatter, Project, ProjectMeta, SortOrder,
@@ -515,9 +514,7 @@ pub fn create_project(root: &Path, name: &str) -> Result<ProjectMeta> {
         cover: None,
         date_format: DateFormat::default(),
         sort_order: SortOrder::default(),
-        // Read by nothing here: a project starts with its first entry. But 0.4.0
-        // and older cannot open a project whose file does not have it.
-        rest: [("start_date".to_owned(), dates::today().to_string().into())].into(),
+        rest: Default::default(),
     };
     write_meta(root, &meta)?;
     Ok(meta)
@@ -955,14 +952,13 @@ mod tests {
     }
 
     #[test]
-    fn start_date_is_still_written_for_builds_that_need_it() {
-        // 0.4.0 and older refuse a `lazuli.yaml` without one, so it has to be
-        // in a new project and survive the editing of an old one.
+    fn a_start_date_is_never_added_and_an_old_one_is_left_alone() {
         let new = TempDir::new("start-date-new");
         create_project(&new.0, "P").expect("should create");
         let written = fs::read_to_string(new.0.join(META_FILE)).expect("should read");
-        assert!(written.contains("start_date: "), "{written}");
+        assert!(!written.contains("start_date"), "{written}");
 
+        // 0.4.0 and older cannot open a project that has lost it.
         let old = TempDir::new("start-date-old");
         write_a_project_from_before_identity(&old.0);
         let meta = read_meta(&old.0).expect("should read");
