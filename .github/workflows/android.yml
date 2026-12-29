@@ -5,8 +5,7 @@
 # Built here rather than locally because the Android SDK and NDK are several
 # gigabytes, and the runner image already carries both.
 #
-# Never on a push, like everything else in this repository:
-# it is private, so its Actions minutes are not free.
+# Never on a push, like everything else in this repository.
 
 name: Android
 

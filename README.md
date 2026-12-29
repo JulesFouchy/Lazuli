@@ -85,7 +85,7 @@ node scripts/make-banner.mjs assets/banner.png 1280 640
 
 Always single-job: parallel builds exhaust the Windows page file. See [CLAUDE.md](CLAUDE.md) for the invariants worth knowing before changing anything.
 
-**Nothing runs in CI on a push.** Those three commands are the whole check, and running them here costs nothing where a private repository's Actions minutes do not. `scripts/release.mjs` runs them once more before it tags.
+**Nothing runs in CI on a push.** Those three commands are the whole check, run on the machine Lazuli is developed on. `scripts/release.mjs` runs them once more before it tags.
 
 ### Keeping releases from starting cold
 

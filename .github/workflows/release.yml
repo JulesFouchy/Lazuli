@@ -2,9 +2,9 @@
 # public JulesFouchy/lazuli-releases repository, which is where the in-app
 # updater looks.
 #
-# Two repositories because this one is private: a private repo's release assets
-# need a token to download, and the updater has none. Only the built installers
-# cross over; the source does not.
+# Two repositories so that updates never depend on this one being public: a
+# private repo's release assets need a token to download, and the updater has
+# none. Only the built installers cross over; the source does not.
 #
 # To cut a release, run `node scripts/release.mjs 0.2.0`, which does the whole
 # thing. Everything after it dispatches this workflow happens here, unattended.
@@ -36,8 +36,7 @@
 # before it cuts the tag, which is the only point at which failing is cheap —
 # once the tag is pushed, a failure has to be undone by deleting it. Ordinary
 # pushes run no checks either, for the same reason: this is developed and tested
-# on one machine, and a private repo's Actions minutes are better spent on
-# releases.
+# on one machine.
 #
 # The release is built as a draft and published by the last job, once all
 # the builds are in. Publishing is the moment existing installs begin
