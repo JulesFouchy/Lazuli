@@ -4,7 +4,7 @@ What changed in each release, for the person using Lazuli rather than the person
 
 Each version's section becomes the release notes verbatim, so write it before cutting the release — `scripts/release.mjs` refuses a version that has no section here, or one whose heading still says "unreleased". Headings are `## <version> — <date>`.
 
-## 0.5.1 — unreleased
+## 0.5.1 — 2026-12-31
 
 - **On Android, the pictures in your projects no longer show up in the phone's gallery.** They could appear there as duplicates of your own photos, and deleting one removed it from its entry. A photo taken from inside Lazuli is therefore found in Lazuli, not in the gallery.
 
