@@ -1007,7 +1007,9 @@ pub async fn listed_projects(app: AppHandle) -> CmdResult<Vec<ListedProject>> {
 /// A project there may never have been opened here: a syncer brought it, or it
 /// was there before the app was reinstalled.
 fn list_the_projects_folder(app: &AppHandle) {
-    let Ok(folder) = fs::read_dir(default_projects_dir(app.clone())) else {
+    let projects_dir = default_projects_dir(app.clone());
+    hide_from_gallery(&projects_dir);
+    let Ok(folder) = fs::read_dir(projects_dir) else {
         return;
     };
     let listed = library::read(app);
@@ -1024,6 +1026,17 @@ fn list_the_projects_folder(app: &AppHandle) {
             }
         });
     }
+}
+
+/// Keep the phone's gallery from showing the pictures in the projects.
+///
+/// It would show each one beside the photo it was copied from, and deleting
+/// what looks like a duplicate there takes the picture out of its entry.
+///
+/// Beside the projects rather than in them, so that it does not sync. A failure
+/// is left for the next listing to try again.
+fn hide_from_gallery(projects_dir: &Path) {
+    let _ = fs::File::create_new(projects_dir.join(".nomedia"));
 }
 
 fn read_listed(app: &AppHandle) -> Vec<ListedProject> {
@@ -2079,8 +2092,6 @@ pub fn peek_project(path: PathBuf) -> CmdResult<ProjectMeta> {
 mod tests {
     use super::*;
 
-    /// Hand-rolled, so checked against the vectors in RFC 4648 — including the
-    /// two padded lengths, which are what an off-by-one gets wrong.
     #[test]
     fn a_phones_projects_go_where_other_apps_can_reach_them() {
         assert_eq!(
@@ -2090,6 +2101,19 @@ mod tests {
             Some(PathBuf::from("/storage/emulated/0/Documents"))
         );
         assert_eq!(shared_documents(Path::new("/home/me/Documents")), None);
+    }
+
+    #[test]
+    fn hiding_from_the_gallery_leaves_a_file_already_there_alone() {
+        let folder = scratch("gallery");
+        let marker = folder.join(".nomedia");
+        hide_from_gallery(&folder);
+        assert!(marker.is_file());
+
+        fs::write(&marker, "somebody's").unwrap();
+        hide_from_gallery(&folder);
+        assert_eq!(fs::read_to_string(&marker).unwrap(), "somebody's");
+        let _ = fs::remove_dir_all(folder);
     }
 
     #[test]

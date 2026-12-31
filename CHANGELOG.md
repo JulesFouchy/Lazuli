@@ -4,6 +4,10 @@ What changed in each release, for the person using Lazuli rather than the person
 
 Each version's section becomes the release notes verbatim, so write it before cutting the release — `scripts/release.mjs` refuses a version that has no section here, or one whose heading still says "unreleased". Headings are `## <version> — <date>`.
 
+## 0.5.1 — unreleased
+
+- **On Android, the pictures in your projects no longer show up in the phone's gallery.** They could appear there as duplicates of your own photos, and deleting one removed it from its entry. A photo taken from inside Lazuli is therefore found in Lazuli, not in the gallery.
+
 ## 0.5.0 — 2026-12-29
 
 - **Lazuli is on Android.** Download the `.apk` below and open it on the phone, which asks you to allow the install. Your projects are in `Documents/Lazuli`, where any app that syncs a folder can keep them in step with a computer. A phone does not update Lazuli by itself: install the next `.apk` over this one, and everything stays.
