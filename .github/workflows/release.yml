@@ -38,8 +38,8 @@
 # pushes run no checks either, for the same reason: this is developed and tested
 # on one machine.
 #
-# The release is built as a draft and published by the last job, once all
-# the builds are in. Publishing is the moment existing installs begin
+# The release is made as a draft by the first job and published by the last, once
+# all the builds are in. Publishing is the moment existing installs begin
 # seeing the new version, so it must not happen while assets are still missing.
 
 name: Release
@@ -66,6 +66,7 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       notes: ${{ steps.notes.outputs.notes }}
+      release-id: ${{ steps.draft.outputs.id }}
     env:
       TAG: v${{ inputs.version }}
     steps:
@@ -112,6 +113,40 @@ jobs:
             echo "$body"
             echo "LAZULI_EOF"
           } >> "$GITHUB_OUTPUT"
+
+      # Made here, once, and handed to every build by its id. Left to find or
+      # create it by tag, two builds that finish together each find none and
+      # create one, and the installers end up split between two drafts.
+      #
+      # A draft already there is one a failed run left, and is filled again.
+      #
+      # It is anchored to `main` because the tagged commit is not in that repo.
+      - name: The draft every build uploads to
+        id: draft
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          NOTES: ${{ steps.notes.outputs.notes }}
+        run: |
+          releases=repos/JulesFouchy/lazuli-releases/releases
+          found=$(gh api "$releases" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\"")
+          case "$found" in
+            "")
+              id=$(gh api -X POST "$releases" \
+                -f tag_name="$TAG" -f target_commitish=main \
+                -f name="Lazuli $TAG" -f body="$NOTES" \
+                -F draft=true --jq .id)
+              ;;
+            *$'\n'*)
+              echo "::error::several releases for $TAG in lazuli-releases; delete the drafts and run this again"
+              exit 1
+              ;;
+            *" true") id="${found% true}" ;;
+            *)
+              echo "::error::$TAG is already published"
+              exit 1
+              ;;
+          esac
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     # A job can read `needs.<job>.outputs` only for jobs named in its own
@@ -204,18 +239,9 @@ jobs:
         with:
           owner: JulesFouchy
           repo: lazuli-releases
-          # The tag is cut against a commit in *this* repo, which does not exist
-          # over there, so the release has to be anchored to a ref that does.
-          releaseCommitish: main
-          tagName: v${{ inputs.version }}
-          releaseName: "Lazuli v${{ inputs.version }}"
+          releaseId: ${{ needs.check-version.outputs.release-id }}
+          # Only for `latest.json`: the release itself already has its notes.
           releaseBody: ${{ needs.check-version.outputs.notes }}
-          # Draft until every platform has uploaded, then published by the job
-          # below. A release that is public the moment the first job finishes
-          # is a release whose `latest.json` offers an update to everyone while
-          # three of the four installers do not exist yet.
-          releaseDraft: true
-          prerelease: false
           # `latest.json`, which is the file the app actually fetches.
           uploadUpdaterJson: true
           # Prefer the NSIS setup.exe over the MSI: `installMode: currentUser`
@@ -238,7 +264,7 @@ jobs:
   # existing install starts being offered the new version. Only once every build
   # is in, so `latest.json` never advertises an installer that is missing.
   publish:
-    needs: [build, android]
+    needs: [check-version, build, android]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/download-artifact@v4
@@ -253,12 +279,5 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          TAG: v${{ inputs.version }}
-        run: |
-          repo=repos/JulesFouchy/lazuli-releases
-          id=$(gh api "$repo/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
-          if [ -z "$id" ]; then
-            echo "::error::no release found for $TAG"
-            exit 1
-          fi
-          gh api -X PATCH "$repo/releases/$id" -F draft=false --jq '.html_url'
+          ID: ${{ needs.check-version.outputs.release-id }}
+        run: gh api -X PATCH "repos/JulesFouchy/lazuli-releases/releases/$ID" -F draft=false --jq '.html_url'
