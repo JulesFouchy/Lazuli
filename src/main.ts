@@ -28,7 +28,7 @@ import {
   setDayOrder,
   renameProject,
   setProjectName,
-  showSmall,
+  showSmallOr,
   startupProject,
   trashProject,
   undoDelete,
@@ -350,12 +350,18 @@ function projectRow(project: ListedProject, list: HTMLElement): HTMLElement {
         ]),
     },
     project.cover
-      ? showSmall(
+      ? showSmallOr(
           el("img", {
             class: "recent__image",
             alt: "",
             decoding: "async",
           }) as HTMLImageElement,
+          // The name comes from `lazuli.yaml`, which goes on naming a picture
+          // that is no longer in `cover/`. The row is then one without a cover.
+          () => {
+            row.classList.remove("recent__row--cover");
+            row.querySelector(".recent__image")?.remove();
+          },
           project.path,
           "cover",
           project.cover,

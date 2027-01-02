@@ -142,8 +142,13 @@ impl ProjectStore {
     /// Callers compare the result against what they already had rather than
     /// trusting a watcher event to say what changed.
     pub fn scan(&mut self) -> Result<Project> {
-        let meta = read_meta(&self.root)?;
+        let mut meta = read_meta(&self.root)?;
         let cover_images = list_images(&self.root.join(COVER_DIR));
+        // A `cover:` naming a file that is not in `cover/` reads as no cover
+        // rather than as a picture that fails to load, as an entry's `image:`
+        // does. Only in what the scan hands out: `lazuli.yaml` keeps the name,
+        // so a picture a syncer had not brought yet is the cover once it has.
+        meta.cover = meta.cover.filter(|name| cover_images.contains(name));
 
         let mut reads = Vec::new();
         let mut seen = HashSet::new();
@@ -1524,6 +1529,27 @@ mod tests {
             read_meta(&dir.0).expect("should read").cover.as_deref(),
             Some("sunset.jpg")
         );
+    }
+
+    #[test]
+    fn a_cover_whose_file_has_gone_reads_as_no_cover_and_stays_in_the_file() {
+        let dir = TempDir::new("cover-gone");
+        let mut meta = create_project(&dir.0, "P").expect("should create");
+        meta.cover = Some("sunset.jpg".into());
+        write_meta(&dir.0, &meta).expect("should write");
+
+        let project = read_project(&dir.0).expect("should scan");
+        assert_eq!(project.meta.cover, None);
+        assert_eq!(
+            read_meta(&dir.0).expect("should read").cover.as_deref(),
+            Some("sunset.jpg")
+        );
+
+        // Deleted from outside the app, or not yet brought by a syncer: either
+        // way it is the cover again the moment it is there.
+        fs::write(dir.0.join(COVER_DIR).join("sunset.jpg"), b"pixels").expect("should write");
+        let project = read_project(&dir.0).expect("should scan");
+        assert_eq!(project.meta.cover.as_deref(), Some("sunset.jpg"));
     }
 
     /// Turn a project's marker file back into a name an older build wrote.

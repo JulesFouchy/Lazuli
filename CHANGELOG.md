@@ -4,6 +4,10 @@ What changed in each release, for the person using Lazuli rather than the person
 
 Each version's section becomes the release notes verbatim, so write it before cutting the release — `scripts/release.mjs` refuses a version that has no section here, or one whose heading still says "unreleased". Headings are `## <version> — <date>`.
 
+## 0.5.2 — unreleased
+
+- **A cover whose picture is gone no longer shows as a broken image.** When the file was deleted from outside Lazuli, or a syncer has not brought it yet, the project is shown without a cover, in its banner and on the launch screen. The cover comes back by itself if the picture does.
+
 ## 0.5.1 — 2026-12-31
 
 - **On Android, the pictures in your projects no longer show up in the phone's gallery.** They could appear there as duplicates of your own photos, and deleting one removed it from its entry. A photo taken from inside Lazuli is therefore found in Lazuli, not in the gallery.

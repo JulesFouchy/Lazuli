@@ -481,16 +481,32 @@ export function showSmall(
   root: string,
   ...segments: string[]
 ): HTMLImageElement {
-  const full = assetUrl(root, ...segments);
-  image.addEventListener(
-    "error",
-    () => {
-      // Only once: if the original fails too, there is nothing further to try
-      // and a loop would be the worst way to find that out.
-      if (image.src !== full) image.src = full;
-    },
-    { once: true },
-  );
+  return showSmallOr(image, null, root, ...segments);
+}
+
+/**
+ * [`showSmall`], with something to do when the picture itself is not there
+ * either: deleted from outside the app, or not yet brought by a syncer.
+ */
+export function showSmallOr(
+  image: HTMLImageElement,
+  missing: (() => void) | null,
+  root: string,
+  ...segments: string[]
+): HTMLImageElement {
+  let triedFull = false;
+  const failed = (): void => {
+    if (!triedFull) {
+      triedFull = true;
+      image.src = assetUrl(root, ...segments);
+      return;
+    }
+    // Only the two: if the original fails too, there is nothing further to try
+    // and a loop would be the worst way to find that out.
+    image.removeEventListener("error", failed);
+    missing?.();
+  };
+  image.addEventListener("error", failed);
   image.src = thumbUrl(root, ...segments);
   return image;
 }
